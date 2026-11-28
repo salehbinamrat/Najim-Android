@@ -98,9 +98,59 @@ class GatewayLoginFlowTest {
     }
 
     @Test fun lostPostResponseNeverRetries() {
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut), ExchangeResult.TransportFailure)
+        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun lostOrOversizedPostResponseCanConfirmOnlyByIndependentStatus() {
+        for (post in listOf(ExchangeResult.TransportFailure, ExchangeResult.ResponseTooLarge)) {
+            val f = Fixture(wifi, listOf(loggedOut, login, status("00Ab")), post)
+            assertEquals(GatewayLoginResult.MATCHING_SESSION, f.run())
+            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+        }
+    }
+
+    @Test fun ambiguousPostWithWrongAccountDoesNotConfirm() {
+        val f = Fixture(wifi, listOf(loggedOut, login, status("other")), ExchangeResult.TransportFailure)
+        assertEquals(GatewayLoginResult.ACCOUNT_MISMATCH, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun ambiguousPostWithFailedStatusRemainsUnverified() {
+        val f = Fixture(wifi, listOf(loggedOut, login, ExchangeResult.TransportFailure), ExchangeResult.ResponseTooLarge)
+        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun ambiguousPostAfterNetworkChangeDoesNotReadNewNetwork() {
         val f = Fixture(wifi, listOf(loggedOut, login), ExchangeResult.TransportFailure)
+        f.onSubmit = { f.state = wifi.copy(networkId = 8L) }
         assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
         assertEquals(listOf("STATUS", "LOGIN", "POST"), f.calls)
+    }
+
+    @Test fun cancelledOrUnsupportedSubmissionDoesNotProbe() {
+        for (post in listOf(ExchangeResult.NetworkChanged, ExchangeResult.UnsupportedEndpoint)) {
+            val f = Fixture(wifi, listOf(loggedOut, login), post)
+            assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
+            assertEquals(listOf("STATUS", "LOGIN", "POST"), f.calls)
+        }
+    }
+
+    @Test fun ambiguousLegacyPostPreservesSeparateLegacyEvidence() {
+        for (protocol in listOf(LoginProtocol.HTTP_PAP)) {
+            val reads = ArrayDeque(listOf(loggedOut, login, status("00Ab")))
+            var posts = 0
+            val flow = GatewayLoginFlow({ _, _ -> reads.removeFirst() }, { _, request ->
+                posts++
+                assertEquals(protocol, request.protocol)
+                ExchangeResult.TransportFailure
+            }, { wifi }, protocol, true)
+            assertEquals(GatewayLoginResult.LEGACY_MATCHING_SESSION, flow.login(wifi, "00Ab", null))
+            assertEquals(1, posts)
+            assertTrue(reads.isEmpty())
+        }
     }
 
     @Test fun changedNetworkAfterPostIsUnknown() {
