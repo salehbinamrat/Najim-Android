@@ -14,6 +14,7 @@ internal sealed interface GalleryState {
     data object Picking : GalleryState
     data object Loading : GalleryState
     data object Failed : GalleryState
+    data object Busy : GalleryState
     data object NoNumber : GalleryState
     data object Ambiguous : GalleryState
     data object Unsupported : GalleryState
@@ -34,41 +35,59 @@ internal class GalleryImport(
     private var recognizer: LocalVoucherRecognizer? = null
     private var mode: ScanMode = ScanMode.OCR
     private var disposed = false
+    private val pickerGate = PickerRequestGate()
+    private val images = RecognitionImageBudget.pool
 
     fun beginPicker(selectedMode: ScanMode): Boolean {
-        if (disposed || state == GalleryState.Picking || token != null) return false
+        if (disposed || state == GalleryState.Picking || token != null || !pickerGate.begin()) return false
         mode = selectedMode
         set(GalleryState.Picking)
         return true
     }
 
     fun pickerResult(uri: Uri?) {
-        if (disposed || state != GalleryState.Picking) return
+        if (!pickerGate.complete() || disposed || state != GalleryState.Picking) return
         if (uri == null) { set(GalleryState.Idle); return }
+        val lease = images.acquire()
+        if (lease == null) { set(GalleryState.Busy); return }
         val attempt = AtomicBoolean(false)
         token = attempt
         set(GalleryState.Loading)
         try {
             worker.execute {
-                val decoded = if (attempt.get()) null else GalleryImageDecoder.decode(resolver, uri, attempt::get)
-                if (!main.post { recognize(attempt, decoded) }) decoded?.bitmap?.recycle()
+                val decoded = try {
+                    if (attempt.get()) null else GalleryImageDecoder.decode(resolver, uri, attempt::get)
+                } catch (_: RuntimeException) { null }
+                if (!main.post { recognize(attempt, lease, decoded) }) {
+                    decoded?.bitmap?.recycle()
+                    images.release(lease)
+                }
             }
         } catch (_: RejectedExecutionException) {
             token = null
+            images.release(lease)
             set(GalleryState.Failed)
         }
     }
 
-    private fun recognize(attempt: AtomicBoolean, decoded: GalleryImageDecoder.Decoded?) {
+    private fun recognize(attempt: AtomicBoolean, lease: FrameLeasePool.Lease,
+                          decoded: GalleryImageDecoder.Decoded?) {
         if (disposed || token !== attempt || attempt.get()) {
             decoded?.bitmap?.recycle()
             if (token === attempt) token = null
+            images.release(lease)
             return
         }
-        if (decoded == null) { token = null; set(GalleryState.Failed); return }
+        if (decoded == null) {
+            token = null
+            images.release(lease)
+            set(GalleryState.Failed)
+            return
+        }
         val reader = try { LocalVoucherRecognizer(mode) } catch (_: RuntimeException) {
             decoded.bitmap.recycle()
             token = null
+            images.release(lease)
             set(GalleryState.Failed)
             return
         }
@@ -79,6 +98,7 @@ internal class GalleryImport(
             recognizer = null
             token = null
             reader.close()
+            images.release(lease)
             set(GalleryState.Failed)
             return
         }
@@ -86,6 +106,7 @@ internal class GalleryImport(
             decoded.bitmap.recycle()
             if (recognizer === reader) recognizer = null
             reader.close()
+            images.release(lease)
             if (token === attempt) {
                 token = null
                 if (!disposed && !attempt.get()) set(when (result) {
@@ -101,10 +122,10 @@ internal class GalleryImport(
         }
     }
 
-    fun confirm(): String? {
-        val candidate = state as? GalleryState.Candidate ?: return null
+    fun confirm(expected: GalleryState.Candidate): String? {
+        if (disposed || state !== expected) return null
         set(GalleryState.Idle)
-        return candidate.value
+        return expected.value
     }
 
     fun stop() {
@@ -112,6 +133,7 @@ internal class GalleryImport(
     }
 
     fun cancel() {
+        pickerGate.invalidate()
         token?.set(true)
         // Do not close the reader while its callback owns the bitmap; close defers until completion.
         recognizer?.close()

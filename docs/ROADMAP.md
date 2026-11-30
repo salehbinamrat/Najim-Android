@@ -213,3 +213,7 @@ PR58 passed 46498401627 and merged 6fc8bf6003252b746f17cc59a17e1912875ec616. Com
 
 ## Phase 20B — camera quality and bounded resources
 PR59 passed 46501693055 and merged d9af983a9d6ccce732b0e7fbda8c50063cae5d20. Camera-only cross-generation frame lease, side/pixel limits, bounded Y-plane extreme-lighting check before bitmap copy, Arabic advice and stability reset. Nine JVM tests; no dependency/permission/router changes. Provisional thresholds and physical inference/lifecycle/performance acceptance pending. Next 20C OCR lifecycle audit.
+
+
+## Phase 20C — OCR/QR lifetime and resource audit
+PR60 passed 46504811692 and merged d71ac7d650bd649ad08dffde0292839a4c8ee12f. Share camera/gallery image lease, reserve cancelled picker callback slot, gate exact candidate and current foreground selection, handle provider close failures, expand four-variant field checklist. Six JVM tests. No new permission/dependency or router change. Native recognition, offline model availability, latency and memory field evidence pending. Next Phase 21: voice input and guidance.

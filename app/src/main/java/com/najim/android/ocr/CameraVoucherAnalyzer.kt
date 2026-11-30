@@ -36,6 +36,7 @@ internal class CameraVoucherAnalyzer(
         }
         var rotation = 0
         var quality = FrameLighting.UNKNOWN
+        var imageReleased = true
         val bitmap = try {
             rotation = image.imageInfo.rotationDegrees
             require(ScanFramePolicy.accepts(image.width, image.height, rotation))
@@ -47,7 +48,13 @@ internal class CameraVoucherAnalyzer(
         } catch (_: RuntimeException) {
             null
         } finally {
-            image.close()
+            // A failed close must not strand the process-wide image lease.
+            try { image.close() } catch (_: RuntimeException) { imageReleased = false }
+        }
+        if (!imageReleased) {
+            bitmap?.recycle()
+            if (!main.post { complete(RecognitionResult.Failed, lease) }) finish(lease)
+            return
         }
         if (!gate.mayPublish()) {
             bitmap?.recycle()
@@ -134,6 +141,6 @@ internal class CameraVoucherAnalyzer(
         // One process-owned serial camera callback executor. CameraX KEEP_ONLY_LATEST
         // controls frame backpressure; no application-owned frame queue.
         val frameWorker = Executors.newSingleThreadExecutor()
-        private val cameraFrames = FrameLeasePool()
+        private val cameraFrames = RecognitionImageBudget.pool
     }
 }

@@ -2,7 +2,7 @@ package com.najim.android.ocr
 
 import java.util.concurrent.atomic.AtomicReference
 
-/** One copied camera frame across scanner generations, including a closing scanner.
+/** One image-processing allocation across scanner generations, including a closing scanner.
  * An obsolete release cannot clear a newer lease.
  */
 internal class FrameLeasePool {
@@ -17,4 +17,9 @@ internal class FrameLeasePool {
     fun release(lease: Lease) {
         owner.compareAndSet(lease, null)
     }
+}
+
+/** Shared across camera and gallery, including Activity recreation. */
+internal object RecognitionImageBudget {
+    val pool = FrameLeasePool()
 }

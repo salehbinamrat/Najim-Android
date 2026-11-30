@@ -40,7 +40,7 @@ internal fun FoundationScreen(
     appearance: AppearanceMode, appearanceReady: Boolean, appearanceSaving: Boolean,
     appearanceFailed: Boolean, changeAppearance: (AppearanceMode) -> Unit,
     feedbackEnabled: Boolean, feedbackReady: Boolean, feedbackSaving: Boolean,
-    feedbackFailed: Boolean, changeFeedback: (Boolean) -> Unit, scanAccepted: () -> Unit,
+    feedbackFailed: Boolean, changeFeedback: (Boolean) -> Unit, scanAccepted: () -> Boolean,
     speechEnabled: Boolean, speechAvailable: Boolean, speechSaving: Boolean,
     speechFailed: Boolean, changeSpeech: (Boolean) -> Unit,
     readSessionAloud: (SessionViewState.Snapshot) -> Boolean, silenceAudio: () -> Unit,
@@ -55,7 +55,7 @@ internal fun FoundationScreen(
     allowStatusDiagnosticCopy: (SessionViewState.Snapshot, List<com.najim.android.auth.GatewayDiagnostic>) -> Boolean,
     refreshSession: (Boolean, Boolean) -> Boolean, clearSession: () -> Unit,
     logoutSession: (SessionViewState.Snapshot, Boolean) -> Boolean,
-    galleryState: GalleryState, chooseImage: (ScanMode) -> Unit, confirmImage: () -> String?, cancelImage: () -> Unit,
+    galleryState: GalleryState, chooseImage: (ScanMode) -> Unit, confirmImage: (GalleryState.Candidate) -> String?, cancelImage: () -> Unit,
     startLogin: (String, String?, LoginProtocol, Boolean, SaveChoice?) -> Boolean, cancelLogin: () -> Unit
 ) {
     // No rememberSaveable or persistent secrets. Reset consent when inputs, mode or network change.
@@ -209,13 +209,14 @@ internal fun FoundationScreen(
                     })
                 ScanPanel(lifecycleOwner, scanMode, { scanMode = it }, !busy, galleryState,
                     chooseImage, confirmImage, cancelImage, onCode = { code ->
-                        scanAccepted()
-                        username = code
-                        password = ""
-                        passwordVisible = false
-                        consent = false
-                        saveApproved = false
-                        legacySaveApproved = false
+                        if (section == NajimSection.LOGIN && scanAccepted()) {
+                            username = code
+                            password = ""
+                            passwordVisible = false
+                            consent = false
+                            saveApproved = false
+                            legacySaveApproved = false
+                        }
                     })
             }
             if (usePassword) {
