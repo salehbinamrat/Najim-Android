@@ -197,3 +197,7 @@ PR54 passed 46397697582 and merged e51ca30ebff0243b5662d0d07e812734a523076b. Pin
 
 ## Phase 19A — exact error classification
 PR55 passed 46461827041 and merged 6bd1fe3e4a26b7a1a38d451203eca9dacb6e905e. Extend exact reference-derived synonyms, preserve generic rejection rather than guessing expiry, block misleading translation of generic/malformed originals, fail closed on contradictory callback rejection, normalize with Locale.ROOT. Six regression tests; no new dependencies, permission or router changes. Next 19B: Arabic error presentation and safe diagnostics. Field verification pending.
+
+
+## Phase 19B — Arabic action guidance and sanitized support copy
+PR56 passed 46465203596 and merged 80a190b094473cc77313b2bb25244e708a390f50. Exhaustive typed guidance, clarified server/session errors, fixed versioned result/action report copied only on explicit user interaction. Five JVM tests. No new permission/dependency, network request or router change. UI and field verification pending. Next 19C: audit error handling and diagnostic lifecycle consistency.

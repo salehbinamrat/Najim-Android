@@ -284,6 +284,9 @@ internal fun FoundationScreen(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
                 StatusNotice(stringResource(message), Modifier.fillMaxWidth().padding(12.dp))
             }
+            if (attempt is LoginAttemptState.Finished) {
+                LoginSupportNotice(attempt.result)
+            }
             ProfileNoticeText(profileState.notice)
                 }
                 NajimSection.SETTINGS -> SettingsScreen(appearance, appearanceReady,

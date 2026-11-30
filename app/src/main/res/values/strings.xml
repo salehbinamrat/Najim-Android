@@ -77,10 +77,10 @@
     <string name="router_data_limit">وصل الكرت إلى حد البيانات المسموح به</string>
     <string name="router_time_limit">وصل الكرت إلى حد وقت الاستخدام</string>
     <string name="router_account_expired">انتهت صلاحية الحساب</string>
-    <string name="router_session_limit">الكرت مستخدم في جهاز آخر أو بلغ حد الجلسات المسموح</string>
-    <string name="router_already_logged_in">الكرت مستخدم حاليا</string>
+    <string name="router_session_limit">أبلغت البوابة عن بلوغ حد الجلسات المسموح بها</string>
+    <string name="router_already_logged_in">أبلغت البوابة بأن الحساب مستخدم حاليا</string>
     <string name="router_device_restricted">الجهاز مرفوض بسبب قيد على عنوان الجهاز</string>
-    <string name="router_radius_timeout">الحساب لم يستجب، ولا يعني ذلك انتهاء الكرت</string>
+    <string name="router_radius_timeout">خادم المصادقة RADIUS لم يستجب، ولا يعني ذلك انتهاء الكرت</string>
     <string name="router_no_valid_profile">لا توجد باقة صالحة حاليا</string>
     <string name="scan_open">قراءة رقم الكرت بالكاميرا</string>
     <string name="scan_title">مسح الكرت</string>
@@ -234,4 +234,20 @@
     <string name="speech_logout_caution">راجع حالة الخروج على الشاشة.</string>
     <string name="speech_logout_failed">تعذر تأكيد الخروج. راجع الرسالة على الشاشة.</string>
     <string name="speech_scan_accepted">تم قبول الرقم المقروء. راجع حقول الدخول.</string>
+    <string name="login_support_title">الإجراء المقترح</string>
+    <string name="login_support_note">التشخيص يصف نتيجة آخر محاولة فقط، ولا يثبت السبب الفعلي على الخادم. لا يحتوي على بيانات الكرت أو الشبكة.</string>
+    <string name="login_support_copy">نسخ رمز التشخيص للدعم</string>
+    <string name="login_help_input">راجع رقم الكرت والأصفار في بدايته ونوع الدخول، وتحقق من كلمة المرور إن كانت مطلوبة.</string>
+    <string name="login_help_network">تأكد من اتصال الهاتف بالشبكة المقصودة، ثم أعد اكتشاف البوابة.</string>
+    <string name="login_help_consent">اختر الطريقة التي تدعمها البوابة. لا توافق على الاتصال غير المشفر إلا إذا كنت تثق بالشبكة.</string>
+    <string name="login_help_session">افتح الرئيسية وحدث حالة الاتصال قبل أي محاولة دخول أخرى. لا ترسل الكرت مجددا حتى تتضح حالة الجلسة.</string>
+    <string name="login_help_portal">تحقق من طريقة المصادقة المعتمدة لدى مسؤول الشبكة، ولا تغيرها بالتخمين.</string>
+    <string name="login_help_support">تواصل مع مسؤول الشبكة باستخدام رمز التشخيص. سبب الرفض غير محدد، ولا تفترض انتهاء الكرت.</string>
+    <string name="login_help_connection">تحقق من اتصال Wi-Fi والبوابة، ثم اقرأ حالة الجلسة. تعذر الاتصال لا يثبت نفاد الرصيد.</string>
+    <string name="login_help_allowance">تحقق من رصيد البيانات أو وقت الاستخدام حسب رسالة البوابة، وراجع مسؤول الشبكة إذا كانت القيمة غير متوقعة.</string>
+    <string name="login_help_validity">راجع صلاحية الكرت لدى مسؤول الشبكة قبل استبداله.</string>
+    <string name="login_help_other_device">تحقق من الجلسات النشطة لدى مسؤول الشبكة أو على أجهزتك الأخرى. لا تنه جلسة غير مؤكدة.</string>
+    <string name="login_help_device_policy">اطلب من مسؤول الشبكة مراجعة القيود الخاصة بالجهاز، دون تغيير عنوان الجهاز أو تجاوز القيود.</string>
+    <string name="login_help_server">انتظر استعادة خدمة المصادقة وتحقق من الجلسة قبل إعادة الدخول. لا تشتر كرتا آخر بسبب هذا الخطأ وحده.</string>
+    <string name="login_help_profile">اطلب من مسؤول الشبكة مراجعة الباقة المرتبطة بالحساب. عدم وجود باقة صالحة لا يحدد سبب المشكلة.</string>
 </resources>
