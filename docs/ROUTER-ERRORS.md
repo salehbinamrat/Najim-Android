@@ -9,3 +9,7 @@ RouterOS exposes error and error-orig in login pages; errors.txt may translate t
 
 
 Phase 11A: reject error markers containing hidden descendants, including uppercase aria-hidden values, rather than joining concealed text into a specific error. External stylesheet visibility is not evaluated; field templates still require validation.
+
+
+## Phase 19A — exact reference aliases and ambiguous rejection safety
+PR55 passed both jobs in 46461827041 and merged 6bd1fe3e4a26b7a1a38d451203eca9dacb6e905e. Re-read pinned Najmhotspot/Najimspeed login.html and portal.core.js. Extend exact allowlist with explicit synonyms for all existing specific rejection classes; no substring matching or raw gateway output. Generic RADIUS rejection, unspecified credit/quota and limits remain neutral rather than being treated as expiry or data depletion. When the original callback error is an explicitly generic rejection or malformed URL escape, do not infer a specific reason from translation. Recognized original remains preferred, unknown but well-formed original can still use recognized translation. Contradictory onLoginError login flags produce neutral terminal rejection rather than a confirmation read. Locale-independent normalization. Six JVM tests with synthetic reference-derived cases; no new requests, dependencies, permissions or router changes. Actual RouterOS v6/UM v6/FreeRADIUS message captures remain necessary. No new balance or IP-pool classification until typed UI semantics are defined.

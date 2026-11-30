@@ -215,4 +215,24 @@ class NajmCallbackTest {
         assertNull(NajmCallback.chapChallenge(reply("""{"action":"onChapChallenge","enabled":1,"id":"%01","challenge":"%02"}""")))
     }
 
+
+    @Test fun explicitGenericOriginalCannotBecomeTranslatedExpiry() {
+        for (original in listOf("RADIUS%20Access-Reject", "authentication%20failed", "quota%20exceeded",
+            "not%20enough%20credit", "%GG")) {
+            val response = reply("""{"action":"onLoginError","logged_in":"no","error_orig":"$original","error":"account%20expired"}""", 403)
+            assertEquals(original, GatewayLoginResult.REQUEST_REJECTED, NajmCallback.rejection(response))
+        }
+    }
+
+    @Test fun contradictoryErrorEnvelopeNeverAllowsConfirmation() {
+        for (flag in listOf("true", "\"maybe\"", "1")) {
+            var reads = 0
+            val flow = NajmCallbackFlow({ reads++; out }, { _, _ ->
+                reply("""{"action":"onLoginError","logged_in":$flag,"error_orig":"account%20expired"}""")
+            }, { wifi }, LoginProtocol.HTTP_PAP, true, {})
+            assertEquals(GatewayLoginResult.REQUEST_REJECTED, flow.login(wifi, "0012", null))
+            assertEquals(1, reads)
+        }
+    }
+
 }

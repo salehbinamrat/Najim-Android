@@ -193,3 +193,7 @@ PR53 passed 46388988641 and merged c5d5ffa4e666ef7671a6cf2fc5cd04eecc6a5c3e. One
 
 ## Phase 18C — session identity and logout audit
 PR54 passed 46397697582 and merged e51ca30ebff0243b5662d0d07e812734a523076b. Pin logout preflight contract for submission and confirmation, reject unsupported/changed routes and contradictory protocol evidence, gate stale UI actions. Ten JVM tests, no permissions/dependencies or router change. Field acceptance pending. Next Phase 19: typed error classification and sanitized diagnostics.
+
+
+## Phase 19A — exact error classification
+PR55 passed 46461827041 and merged 6bd1fe3e4a26b7a1a38d451203eca9dacb6e905e. Extend exact reference-derived synonyms, preserve generic rejection rather than guessing expiry, block misleading translation of generic/malformed originals, fail closed on contradictory callback rejection, normalize with Locale.ROOT. Six regression tests; no new dependencies, permission or router changes. Next 19B: Arabic error presentation and safe diagnostics. Field verification pending.

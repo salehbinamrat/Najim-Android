@@ -127,4 +127,58 @@ class RouterErrorParserTest {
     @Test fun mixedVisibleAndConcealedWordsCannotCreateSpecificError() {
         assertNull(parse(form + "<p class='error'>account <span hidden>expired</span></p>"))
     }
+
+    @Test fun referenceAliasesStayInTheirOwnCategories() {
+        val cases = mapOf(
+            "unknown username" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+            "wrong password" to GatewayLoginResult.ROUTER_INVALID_PASSWORD,
+            "download limit reached" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+            "data quota exceeded" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+            "no more uptime" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+            "validity period expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+            "no more sessions are allowed" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+            "user is online" to GatewayLoginResult.ROUTER_ALREADY_LOGGED_IN,
+            "not allowed from this device" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+            "no reply from radius" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+            "no active profile" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
+            "انتهت البيانات" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+            "انتهى وقت الاستخدام" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+            "خادم المصادقة لا يستجيب" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT
+        )
+        for ((message, expected) in cases) {
+            assertEquals(message, expected, error(message))
+            assertEquals(message, expected, RouterErrorParser.classifyExplicit(message))
+        }
+    }
+
+    @Test fun genericCreditQuotaAndRadiusRejectionDoNotInventSpecificCause() {
+        for (message in listOf("not enough credit", "insufficient balance", "quota exceeded",
+            "RADIUS Access-Reject", "authentication failed", "انتهى الرصيد", "limit reached")) {
+            assertEquals(message, GatewayLoginResult.REQUEST_REJECTED, error(message))
+            assertTrue(message, RouterErrorParser.isExplicitGenericRejection(message))
+        }
+        for (message in listOf("server unavailable", "connection refused", "no more ip addresses",
+            "radius timeout / account expired", "not account expired")) {
+            assertEquals(message, GatewayLoginResult.REQUEST_REJECTED, error(message))
+        }
+    }
+
+    @Test fun exactMatchingDoesNotAcceptInjectedOrNegatedReferenceAliases() {
+        for (message in listOf("not wrong password", "account has expired / radius timeout",
+            "unknown user &#8203;", "data quota exceeded for another account", "no active profile?")) {
+            assertEquals(message, GatewayLoginResult.REQUEST_REJECTED, error(message))
+        }
+    }
+
+    @Test fun classificationIndependentOfDeviceLocale() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            assertEquals(GatewayLoginResult.ROUTER_INVALID_PASSWORD, error("INVALID PASSWORD"))
+            assertEquals(GatewayLoginResult.ROUTER_RADIUS_TIMEOUT, error("RADIUS TIMEOUT"))
+        } finally {
+            java.util.Locale.setDefault(old)
+        }
+    }
+
 }
