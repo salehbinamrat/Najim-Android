@@ -153,11 +153,32 @@ class CompatibilityMatrixTest {
 
     @Test fun unavailableRadiusTransportIsNotExpiryAndNeverRetries() {
         for (mode in LoginProtocol.entries) {
-            val f = Fixture(mode, listOf(loggedOut, form(mode)), ExchangeResult.TransportFailure)
+            val f = Fixture(mode, listOf(loggedOut, form(mode), ExchangeResult.TransportFailure), ExchangeResult.TransportFailure)
             val result = f.run()
             assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, result)
             assertNull(f.authorize(result))
-            assertEquals(listOf("STATUS", "LOGIN", "POST"), f.calls)
+            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+            assertTrue(f.pending.isEmpty())
+        }
+    }
+
+    @Test fun ambiguousReplyRequiresMatchingStatusAcrossAllProtocols() {
+        for (mode in LoginProtocol.entries) {
+            val matched = if (mode.requiresConsent) GatewayLoginResult.LEGACY_MATCHING_SESSION
+                else GatewayLoginResult.MATCHING_SESSION
+            for (post in listOf(ExchangeResult.TransportFailure, ExchangeResult.ResponseTooLarge)) {
+                for ((after, expected) in listOf(active() to matched,
+                        active("0013") to GatewayLoginResult.ACCOUNT_MISMATCH,
+                        loggedOut to GatewayLoginResult.SESSION_UNVERIFIED,
+                        ExchangeResult.TransportFailure to GatewayLoginResult.SESSION_UNVERIFIED)) {
+                    val f = Fixture(mode, listOf(loggedOut, form(mode), after), post)
+                    val result = f.run()
+                    assertEquals(expected, result)
+                    assertEquals(expected == matched, f.authorize(result) != null)
+                    assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+                    assertTrue(f.pending.isEmpty())
+                }
+            }
         }
     }
 

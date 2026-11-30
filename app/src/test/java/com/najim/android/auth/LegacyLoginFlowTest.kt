@@ -101,9 +101,11 @@ class LegacyLoginFlowTest {
     }
 
     @Test fun lostLegacyResponseDoesNotRetry() {
-        val fixture = Fixture(LoginProtocol.HTTP_PAP, true, listOf(loggedOut, html(pap)), ExchangeResult.TransportFailure)
-        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, fixture.run())
-        assertEquals(listOf("STATUS", "LOGIN", "POST"), fixture.calls)
+        for ((mode, form) in listOf(LoginProtocol.HTTP_PAP to pap, LoginProtocol.HTTP_CHAP to chap)) {
+            val fixture = Fixture(mode, true, listOf(loggedOut, html(form), loggedOut), ExchangeResult.TransportFailure)
+            assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, fixture.run())
+            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), fixture.calls)
+        }
     }
 
     @Test fun networkChangeInvalidatesLegacyResult() {
