@@ -43,9 +43,19 @@ internal class GatewayTransport(
             "/status", "var=callBack&t=" + wallMillis(), null), null)
     }
 
+    fun readCallbackChallenge(selected: DiscoveryState.Ready): ExchangeResult {
+        if (protocol != LoginProtocol.HTTP_CHAP || !permitted() || !LoginRequest.isGateway(selected.gateway))
+            return ExchangeResult.UnsupportedEndpoint
+        return exchange(selected, URI(protocol.scheme, null, selected.gateway, -1,
+            "/login", "var=najmChap&t=" + wallMillis(), null), null)
+    }
+
     fun submitCallback(selected: DiscoveryState.Ready, request: Preparation.Ready): ExchangeResult {
-        if (protocol == LoginProtocol.HTTP_CHAP || request.networkId != selected.networkId ||
+        if (request.networkId != selected.networkId ||
             request.protocol != protocol || !validEndpoint(selected, request.endpoint, "/login"))
+            return ExchangeResult.UnsupportedEndpoint
+        if (protocol == LoginProtocol.HTTP_CHAP &&
+            !Regex("username=[^&]+&password=[0-9a-f]{32}").matches(request.formBody))
             return ExchangeResult.UnsupportedEndpoint
         return exchange(selected, URI(protocol.scheme, null, selected.gateway, -1,
             "/login", "var=callBack", null), request.formBody)

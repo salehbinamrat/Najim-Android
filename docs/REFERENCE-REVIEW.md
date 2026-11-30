@@ -6,3 +6,6 @@
 - Android platform voice: https://developer.android.com/reference/android/speech/SpeechRecognizer and https://developer.android.com/reference/android/speech/RecognitionListener . On-device API 31+, runtime permission, no continuous recording or cloud fallback. Existing Arabic TTS uses installed non-network voice, no credential content.
 
 - Actual Najimspeed callback status fields match Najmhotspot. Challenge endpoint /login?var=najmChap and explicit cardPasswordMode need dedicated verification in next compatibility phase. No speed ports/domain additions in this client.
+
+
+Phase 17B: re-read Najimspeed pinned cc76dfef8f24062fa04a8029019a8ca8ebb2907c login.html, js/portal.core.js, js/chap.md5.js and tests/chap-routeros-escaped.test.cjs. Independent Kotlin implementation, no copied source/assets. Native JS fallback, implicit username password, speed/domain and Unicode password extension not adopted. Real RouterOS responses still required.
