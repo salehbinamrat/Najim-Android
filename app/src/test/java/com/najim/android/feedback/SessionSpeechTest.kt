@@ -21,4 +21,37 @@ class SessionSpeechTest {
         assertFalse(speech.contains("account secret"))
         assertTrue(speech.contains("غير متاح"))
     }
+
+    @Test fun roundedValuesAreMarkedAndExactZeroIsNotInventedTime() {
+        val speech = SessionSpeech.summary(SessionMetrics(
+            remainingTotal = DataAmount("0 B", 0),
+            downloaded = DataAmount("2.5 GB", null),
+            timeLeftSeconds = 0, uptimeSeconds = 0))
+        assertTrue(speech.contains("الرصيد المتبقي: 0 بايت"))
+        assertTrue(speech.contains("التنزيل: نحو 2.5 جيجابايت"))
+        assertTrue(speech.contains("الوقت المتبقي: غير متاح"))
+        assertTrue(speech.contains("مدة الاتصال: 0 ساعة و 0 دقيقة و 0 ثانية"))
+        assertTrue(speech.contains("إجمالي الاستهلاك: غير متاح"))
+    }
+
+    @Test fun malformedByteAndOverflowValuesNeverSpoken() {
+        for (reported in listOf("1.5 B", "12 B", "9999999999999999999 GB", "1 GB secret")) {
+            val speech = SessionSpeech.summary(SessionMetrics(remainingTotal = DataAmount(reported, null)))
+            assertTrue(reported, speech.contains("الرصيد المتبقي: غير متاح"))
+        }
+        val speech = SessionSpeech.summary(SessionMetrics(
+            uploaded = DataAmount("ignored", Long.MAX_VALUE),
+            downloaded = DataAmount("ignored", 1)))
+        assertTrue(speech.contains("إجمالي الاستهلاك: غير متاح"))
+    }
+
+    @Test fun legacySummaryExplicitlyQualifiesEvidence() {
+        val metrics = SessionMetrics(remainingTotal = DataAmount("ignored", 1024))
+        val speech = SessionSpeech.summary(metrics, legacy = true)
+        assertTrue(speech.contains("اتصال غير مشفر"))
+        assertTrue(speech.contains("لا يمكن تأكيد هوية البوابة"))
+        assertTrue(speech.contains("نحو 1.00 كيبي بايت"))
+        assertFalse(SessionSpeech.summary(metrics).contains("غير مشفر"))
+    }
+
 }

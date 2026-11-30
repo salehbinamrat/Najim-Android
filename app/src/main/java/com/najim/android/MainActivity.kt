@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
             pendingReadAloud = null
             val active = requested?.status as? com.najim.android.auth.SessionStatus.Active
             if (available && resumed && requested != null && sessionState.value === requested && active != null) {
-                speechPlayer.speakMetrics(active.account.metrics)
+                speechPlayer.speakMetrics(active.account.metrics, active.legacy)
             }
         }
         appearancePreferences = AppearancePreferences(applicationContext)
@@ -139,7 +139,11 @@ class MainActivity : ComponentActivity() {
             publish = { next ->
                 val previous = attemptState.value
                 attemptState.value = next
-                if (previous != next) guidance.emit(SpeechPolicy.login(next))
+                if (previous != next && next !is LoginAttemptState.Finished) {
+                    pendingReadAloud = null
+                    speechPlayer.silence()
+                    tonePlayer.stop()
+                }
                 // The explicit login approval covers verification/status reads of
                 // that same successful attempt only, never a later automatic downgrade.
                 if (started && next is LoginAttemptState.Finished && ::session.isInitialized) {
@@ -158,6 +162,8 @@ class MainActivity : ComponentActivity() {
                 if ((next == LoginAttemptState.Cancelled ||
                         (next == LoginAttemptState.Idle && previous == LoginAttemptState.Cancelling)) &&
                     started && ::session.isInitialized) refreshInitialSession()
+                // Start any follow-up read first so Loading does not cut the login cue.
+                if (previous != next) guidance.emit(SpeechPolicy.login(next))
             },
             saveConfirmed = { profiles.save(it) }
         )
@@ -169,7 +175,9 @@ class MainActivity : ComponentActivity() {
                     statusDiagnostics.value = emptyList()
                 if (previous != next) {
                     pendingReadAloud = null
-                    speechPlayer.silence()
+                    if (next == SessionViewState.Loading || next is SessionViewState.Snapshot)
+                        speechPlayer.silenceMetrics()
+                    else speechPlayer.silence()
                     guidance.emit(SpeechPolicy.session(next))
                 }
             }, transport::logout)
@@ -227,7 +235,7 @@ class MainActivity : ComponentActivity() {
                                         pendingReadAloud = expected
                                         speechPlayer.prepare()
                                         false
-                                    } else speechPlayer.speakMetrics(active.account.metrics)
+                                    } else speechPlayer.speakMetrics(active.account.metrics, active.legacy)
                                 } else false
                             },
                             silenceAudio = { pendingReadAloud = null; tonePlayer.stop(); speechPlayer.silence() },

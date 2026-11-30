@@ -47,11 +47,46 @@ class GuidanceGateTest {
         assertEquals(SpeechCue.LOGOUT_CONFIRMED, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.LOGGED_OUT)))
     }
     @Test fun legacyAndUnverifiedNeverSpeakConfirmation() {
-        assertEquals(SpeechCue.LOGIN_CAUTION, SpeechPolicy.login(LoginAttemptState.Finished(GatewayLoginResult.LEGACY_MATCHING_SESSION)))
+        assertEquals(SpeechCue.LOGIN_LEGACY, SpeechPolicy.login(LoginAttemptState.Finished(GatewayLoginResult.LEGACY_MATCHING_SESSION)))
         assertEquals(SpeechCue.LOGOUT_CAUTION, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.UNVERIFIED)))
     }
     @Test fun cancelledAndLoadingAreSilent() {
         assertNull(SpeechPolicy.login(LoginAttemptState.Cancelled))
         assertNull(SpeechPolicy.session(SessionViewState.Loading))
     }
+
+    @Test fun onlyMatchingSecureEvidenceGetsConfirmedSpeechOrTone() {
+        for (result in GatewayLoginResult.entries) {
+            val cue = requireNotNull(SpeechPolicy.login(LoginAttemptState.Finished(result)))
+            assertEquals(result == GatewayLoginResult.MATCHING_SESSION,
+                SpeechPolicy.tone(cue) == FeedbackCue.CONFIRMED)
+        }
+        for (result in LogoutResult.entries) {
+            val cue = requireNotNull(SpeechPolicy.session(SessionViewState.LogoutFinished(result)))
+            assertEquals(result == LogoutResult.LOGGED_OUT,
+                SpeechPolicy.tone(cue) == FeedbackCue.CONFIRMED)
+        }
+    }
+
+    @Test fun quotaTimeExpiryAndRadiusHaveDistinctGuidance() {
+        val expected = mapOf(
+            GatewayLoginResult.ROUTER_DATA_LIMIT to SpeechCue.LOGIN_DATA_LIMIT,
+            GatewayLoginResult.ROUTER_TIME_LIMIT to SpeechCue.LOGIN_TIME_LIMIT,
+            GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED to SpeechCue.LOGIN_EXPIRED,
+            GatewayLoginResult.ROUTER_RADIUS_TIMEOUT to SpeechCue.LOGIN_RADIUS,
+            GatewayLoginResult.TRANSPORT_UNAVAILABLE to SpeechCue.LOGIN_NETWORK,
+            GatewayLoginResult.REQUEST_REJECTED to SpeechCue.LOGIN_FAILED
+        )
+        for ((result, cue) in expected)
+            assertEquals(cue, SpeechPolicy.login(LoginAttemptState.Finished(result)))
+    }
+
+    @Test fun existingUnverifiedAndLegacyOutcomesHaveDistinctPhrases() {
+        assertEquals(SpeechCue.LOGIN_EXISTING, SpeechPolicy.login(LoginAttemptState.Finished(GatewayLoginResult.ALREADY_CONNECTED)))
+        assertEquals(SpeechCue.LOGIN_UNVERIFIED, SpeechPolicy.login(LoginAttemptState.Finished(GatewayLoginResult.SESSION_UNVERIFIED)))
+        assertEquals(SpeechCue.LOGOUT_ALREADY_OUT, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.ALREADY_LOGGED_OUT)))
+        assertEquals(SpeechCue.LOGOUT_LEGACY, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.LEGACY_LOGGED_OUT)))
+        assertEquals(SpeechCue.LOGOUT_STILL_ACTIVE, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.STILL_ACTIVE)))
+    }
+
 }

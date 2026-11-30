@@ -33,3 +33,7 @@ Test Full ARM32/ARM64 first-use offline OCR and QR; Lite ARM32/ARM64 with unavai
 
 ## Phase 21A — voice candidate acceptance (pending on physical devices)
 Verify Arabic spelling variants and separately spoken digits with leading zeros, Western/Arabic/Persian digits, English upper/lowercase, multiple alternatives, unsupported homophones and compound numbers. Verify explicit selection only; stale review after language change, repeat listening, pause, network change or navigation must not populate login. Retain local/system provider separation and no password dictation. Check Arabic and English model availability, latency, accuracy and actual audio egress per device/variant. No field results yet.
+
+
+## Phase 21B — spoken guidance acceptance (pending)
+Test local Arabic voice on physical devices: distinct explicit quota/time/expiry/RADIUS/network rejection phrases, generic rejection without a guessed cause, HTTPS matching session without internet claim, legacy and unverified caution, already-active/ended state and logout. Check follow-up status Loading/Snapshot does not interrupt fixed guidance, but cancels old metric speech. Explicit metrics read must qualify insecure evidence, rounded values, unknown remaining time and unavailable total; no username/password or raw error spoken. Validate accessibility, engine fallback, device audio routing and egress. All actual tests pending.
