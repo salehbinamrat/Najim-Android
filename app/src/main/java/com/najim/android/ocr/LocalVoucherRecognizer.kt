@@ -14,6 +14,7 @@ internal sealed interface RecognitionResult {
     data object Busy : RecognitionResult
     data object Failed : RecognitionResult
     data object Closed : RecognitionResult
+    data class Lighting(val quality: FrameLighting) : RecognitionResult
     class Read(val suggestion: ScanSuggestion) : RecognitionResult {
         override fun toString() = "RecognitionResult.Read(redacted)"
     }

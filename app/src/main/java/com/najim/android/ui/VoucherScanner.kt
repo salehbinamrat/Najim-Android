@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.najim.android.R
 import com.najim.android.ocr.CameraVoucherAnalyzer
 import com.najim.android.ocr.RecognitionResult
+import com.najim.android.ocr.FrameLighting
 import com.najim.android.ocr.ScanSuggestion
 import com.najim.android.ocr.ScanMode
 
@@ -101,6 +102,8 @@ internal fun VoucherScanner(owner: LifecycleOwner, mode: ScanMode, enabled: Bool
                         ScanSuggestion.Unsupported -> R.string.qr_unsupported
                         else -> R.string.scan_searching
                     }
+                    is RecognitionResult.Lighting -> if (result.quality == FrameLighting.TOO_DARK)
+                        R.string.scan_too_dark else R.string.scan_too_bright
                     RecognitionResult.Failed -> R.string.scan_failed
                     else -> R.string.scan_searching
                 }
