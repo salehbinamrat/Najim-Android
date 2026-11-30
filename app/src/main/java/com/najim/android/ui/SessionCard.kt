@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.najim.android.R
 import com.najim.android.auth.SessionDisplay
+import com.najim.android.auth.SessionPollPolicy
+import kotlinx.coroutines.delay
 import com.najim.android.auth.GatewayDiagnostic
 import com.najim.android.auth.LogoutResult
 import com.najim.android.auth.SessionStatus
@@ -22,11 +24,23 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                          enabled: Boolean, refresh: (Boolean, Boolean) -> Boolean,
                          clear: () -> Unit, logout: (SessionViewState.Snapshot, Boolean) -> Boolean,
                          readAloud: (SessionViewState.Snapshot) -> Boolean,
-                         diagnostics: List<GatewayDiagnostic>) {
+                         diagnostics: List<GatewayDiagnostic>, foreground: Boolean,
+                         poll: (SessionViewState.Snapshot) -> Boolean) {
     var confirmHttp by remember(network, state) { mutableStateOf(false) }
     var confirmLogout by remember(network, state) { mutableStateOf(false) }
     var readFailed by remember(network, state) { mutableStateOf(false) }
     val busy = state == SessionViewState.Loading || state == SessionViewState.Cancelling || state == SessionViewState.LoggingOut
+    val currentPoll by rememberUpdatedState(poll)
+    val canPoll = foreground && enabled && !busy && network is DiscoveryState.Ready &&
+        !confirmHttp && !confirmLogout && SessionPollPolicy.eligible(state)
+    // One delayed read per fresh active snapshot. Leaving composition, pausing or
+    // opening a confirmation cancels the timer. No retry loop on failed reads.
+    LaunchedEffect(network, state, canPoll) {
+        if (canPoll && state is SessionViewState.Snapshot) {
+            delay(SessionPollPolicy.INTERVAL_MS)
+            if (!confirmHttp && !confirmLogout) currentPoll(state)
+        }
+    }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.session_title), style = MaterialTheme.typography.titleLarge)
@@ -61,6 +75,7 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                     if (state.legacy) Text(stringResource(R.string.session_legacy_warning),
                         color = MaterialTheme.colorScheme.error)
                     if (state.status is SessionStatus.Active) {
+                        Text(stringResource(R.string.session_periodic_note), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { readFailed = !readAloud(state) },
                             enabled = enabled && !busy, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.speech_read_metrics))

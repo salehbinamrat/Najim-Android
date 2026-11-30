@@ -148,6 +148,7 @@
     <string name="session_unavailable">تعذر الاتصال بالبوابة بهذه الطريقة. إذا كانت الشبكة لا تدعم HTTPS، جرب قراءة الحالة عبر HTTP. لا يعني ذلك انتهاء الجلسة.</string>
     <string name="session_unknown">تعذر تحديد حالة الجلسة من الاستجابة.</string>
     <string name="session_logged_out">تشير البوابة إلى ضرورة تسجيل الدخول.</string>
+    <string name="session_periodic_note">تتحدث بيانات الجلسة النشطة كل دقيقة أثناء عرض هذه الشاشة. يتوقف التحديث عند تعذر القراءة أو مغادرة الشاشة.</string>
     <string name="session_snapshot_note">هذه بيانات آخر تحديث وليست قياسا لحظيا أو إثباتا لتوفر الإنترنت.</string>
     <string name="logout_action">تسجيل الخروج</string>
     <string name="logout_confirm">سيتم إنهاء جلسة هذا الجهاز بعد التحقق من الحساب مجددا. هل تريد المتابعة؟</string>

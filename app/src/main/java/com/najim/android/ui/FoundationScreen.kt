@@ -49,6 +49,7 @@ internal fun FoundationScreen(
     loadCard: (NetworkProfile, SavedVoucher, (VaultRecord) -> Unit) -> Boolean,
     deleteCard: (NetworkProfile, SavedVoucher) -> Boolean,
     sessionState: SessionViewState,
+    sessionForeground: Boolean, pollSession: (SessionViewState.Snapshot) -> Boolean,
     statusDiagnostics: List<com.najim.android.auth.GatewayDiagnostic>,
     refreshSession: (Boolean, Boolean) -> Boolean, clearSession: () -> Unit,
     logoutSession: (SessionViewState.Snapshot, Boolean) -> Boolean,
@@ -113,7 +114,10 @@ internal fun FoundationScreen(
             when (section) {
                 NajimSection.HOME -> {
                     HomeScreen(network, refreshNetwork, sessionState, !busy && !galleryActive,
-                        refreshSession, clearSession, logoutSession, readSessionAloud, statusDiagnostics, openLogin = { navigate(NajimSection.LOGIN) })
+                        refreshSession, clearSession, logoutSession, readSessionAloud, statusDiagnostics,
+                        foreground = sessionForeground, poll = { expected ->
+                            if (section == NajimSection.HOME) pollSession(expected) else false
+                        }, openLogin = { navigate(NajimSection.LOGIN) })
                 }
                 NajimSection.CARDS -> {
                     CardsScreen(network, profileState, selectedProfile, !busy && !galleryActive,

@@ -185,3 +185,7 @@ PR51 passed 46371289496 and merged 9e8c3d478e5fbbce96d0a5834282ebfa230a5905. Sha
 
 ## Phase 18A — exact status metrics and format consistency
 PR52 passed 46382884038 and merged 2671af4e2296be2fc301af61ce513766ea69b760. Harden raw HTML metric evidence, support explicit Arabic byte units, unify short clock formats, accept only canonical numeric primitives for known JSON metrics without losing account identity or inventing overflow values. Six JVM regression tests. No additional network requests, permission/dependency or router change. Next 18B: lifecycle-aware bounded automatic session refresh. Field acceptance pending.
+
+
+## Phase 18B — foreground-only bounded periodic session status
+PR53 passed 46388988641 and merged c5d5ffa4e666ef7671a6cf2fc5cd04eecc6a5c3e. One 60-second delayed read per coherent active Home snapshot, same protocol, no periodic fallback/retry after non-active status. Stop timer off Home, on pause, confirmation or busy state, gate dispatch against current network generation and exact active snapshot. Five JVM tests; no new permissions/dependencies or router changes. Real lifecycle and load acceptance pending. Next 18C: audit session identity, stale data and logout consistency.

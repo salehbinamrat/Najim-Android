@@ -20,11 +20,12 @@ internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
                         logoutSession: (SessionViewState.Snapshot, Boolean) -> Boolean,
                         readSessionAloud: (SessionViewState.Snapshot) -> Boolean,
                         diagnostics: List<com.najim.android.auth.GatewayDiagnostic>,
+                        foreground: Boolean, poll: (SessionViewState.Snapshot) -> Boolean,
                         openLogin: () -> Unit) {
     NetworkCard(network, refreshNetwork)
     SessionCard(network, session, enabled = enabled,
         refresh = refreshSession, clear = clearSession, logout = logoutSession,
-        readAloud = readSessionAloud, diagnostics = diagnostics)
+        readAloud = readSessionAloud, diagnostics = diagnostics, foreground = foreground, poll = poll)
     Button(onClick = openLogin, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.nav_login))
     }

@@ -50,6 +50,15 @@ internal class SessionRefreshController(
     fun refresh(network: DiscoveryState, legacy: Boolean, consent: Boolean): Boolean =
         startRefresh(network, legacy, consent, automatic = false)
 
+    /** A periodic read is authorized only by the exact current active snapshot.
+     * Never probe a different protocol or queue a periodic read behind other work.
+     */
+    fun refreshPeriodic(network: DiscoveryState, expected: SessionViewState.Snapshot): Boolean {
+        if (disposed || busy || network !is DiscoveryState.Ready || selected != network ||
+            snapshot !== expected || !SessionPollPolicy.eligible(expected)) return false
+        return startRefresh(network, expected.legacy, expected.legacy, automatic = false)
+    }
+
     private fun startRefresh(network: DiscoveryState, legacy: Boolean, consent: Boolean,
                              automatic: Boolean): Boolean {
         if (disposed || busy || network !is DiscoveryState.Ready) return false
@@ -158,5 +167,15 @@ internal class SessionRefreshController(
             snapshot = next
             publish(next)
         }
+    }
+}
+
+/** Only a coherent active session may arm a foreground periodic read. */
+internal object SessionPollPolicy {
+    const val INTERVAL_MS = 60_000L
+    fun eligible(state: SessionViewState): Boolean {
+        val snapshot = state as? SessionViewState.Snapshot ?: return false
+        val active = snapshot.status as? SessionStatus.Active ?: return false
+        return active.legacy == snapshot.legacy
     }
 }
