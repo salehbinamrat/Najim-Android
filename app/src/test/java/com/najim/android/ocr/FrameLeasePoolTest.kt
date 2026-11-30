@@ -40,4 +40,19 @@ class FrameLeasePoolTest {
             executor.shutdownNow()
         }
     }
+
+    @Test fun sharedImageBudgetSerializesCameraAndGalleryUntilRelease() {
+        val pool = RecognitionImageBudget.pool
+        val camera = requireNotNull(pool.acquire())
+        try {
+            assertNull(pool.acquire())
+        } finally { pool.release(camera) }
+        val gallery = requireNotNull(pool.acquire())
+        try {
+            pool.release(camera)
+            assertNull(pool.acquire())
+        } finally { pool.release(gallery) }
+        val next = requireNotNull(pool.acquire())
+        pool.release(next)
+    }
 }

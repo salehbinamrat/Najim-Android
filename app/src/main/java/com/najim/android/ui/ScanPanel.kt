@@ -15,7 +15,7 @@ import com.najim.android.ocr.ScanMode
 @Composable
 internal fun ScanPanel(owner: LifecycleOwner, mode: ScanMode, selectMode: (ScanMode) -> Unit,
                        enabled: Boolean, galleryState: GalleryState,
-                       chooseImage: (ScanMode) -> Unit, confirmImage: () -> String?,
+                       chooseImage: (ScanMode) -> Unit, confirmImage: (GalleryState.Candidate) -> String?,
                        cancelImage: () -> Unit, onCode: (String) -> Unit) {
     val galleryActive = galleryState != GalleryState.Idle
     OutlinedCard(Modifier.fillMaxWidth()) {
@@ -33,7 +33,7 @@ internal fun ScanPanel(owner: LifecycleOwner, mode: ScanMode, selectMode: (ScanM
                 VoucherScanner(owner, mode, enabled = enabled && !galleryActive, onConfirmed = onCode)
             }
             GalleryScanner(galleryState, enabled = enabled, choose = { chooseImage(mode) },
-                confirm = { confirmImage()?.let(onCode) }, cancel = cancelImage)
+                confirm = { expected -> confirmImage(expected)?.let(onCode) }, cancel = cancelImage)
         }
     }
 }

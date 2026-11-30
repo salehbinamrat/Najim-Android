@@ -65,8 +65,9 @@ internal class LocalVoucherRecognizer(
     }
 
     private fun closeEngine() {
-        textReader?.close()
-        qrReader?.close()
+        // A provider close failure cannot skip the caller's bitmap/lease cleanup.
+        try { textReader?.close() } catch (_: RuntimeException) { }
+        try { qrReader?.close() } catch (_: RuntimeException) { }
     }
     private var inFlight = false
     private var closed = false

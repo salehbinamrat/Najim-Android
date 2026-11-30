@@ -37,7 +37,7 @@ internal fun VoucherScanner(owner: LifecycleOwner, mode: ScanMode, enabled: Bool
     var open by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var candidate by remember { mutableStateOf<String?>(null) }
+    var candidate by remember { mutableStateOf<ScanSuggestion.Candidate?>(null) }
     var reading by remember { mutableStateOf<RecognitionResult?>(null) }
     var generation by remember { mutableStateOf(0) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -75,14 +75,16 @@ internal fun VoucherScanner(owner: LifecycleOwner, mode: ScanMode, enabled: Bool
             val code = candidate
             if (code != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    PrivateScanText(code)
+                    PrivateScanText(code.value)
                 }
                 Text(stringResource(R.string.scan_confirm_hint))
                 Button(onClick = {
-                    candidate = null
-                    open = false
-                    reading = null
-                    onConfirmed(code)
+                    if (open && enabled && candidate === code) {
+                        candidate = null
+                        open = false
+                        reading = null
+                        onConfirmed(code.value)
+                    }
                 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_use)) }
             } else if (failed) {
                 Text(stringResource(R.string.scan_camera_unavailable))
@@ -92,7 +94,7 @@ internal fun VoucherScanner(owner: LifecycleOwner, mode: ScanMode, enabled: Bool
                     CameraPreview(owner, mode, onRead = { result ->
                         reading = result
                         val value = (result as? RecognitionResult.Read)?.suggestion as? ScanSuggestion.Candidate
-                        if (value != null) candidate = value.value
+                        if (value != null) candidate = value
                     }, onFailure = { failed = true })
                 }
                 val message = when (val result = reading) {

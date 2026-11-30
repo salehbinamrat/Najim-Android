@@ -30,4 +30,12 @@ class NetworkActionScopeTest {
         assertFalse(NetworkActionScope(DiscoveryState.NoWifi, 3)
             .permits(DiscoveryState.NoWifi, 3, true))
     }
+
+    @Test fun localScanLifetimeDoesNotRequireReadyWifiButRejectsStaleGeneration() {
+        val scope = NetworkActionScope(DiscoveryState.NoWifi, 7)
+        assertTrue(scope.sameLifetime(DiscoveryState.NoWifi, 7))
+        assertFalse(scope.sameLifetime(DiscoveryState.NoWifi, 8))
+        assertFalse(scope.sameLifetime(DiscoveryState.Unavailable, 7))
+        assertFalse(scope.permits(DiscoveryState.NoWifi, 7, true))
+    }
 }

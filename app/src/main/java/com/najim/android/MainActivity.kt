@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private val sessionState = mutableStateOf<SessionViewState>(SessionViewState.Idle)
     private val statusDiagnostics = mutableStateOf<List<com.najim.android.auth.GatewayDiagnostic>>(emptyList())
     private lateinit var gallery: GalleryImport
+    private var galleryNetwork: DiscoveryState? = null
     private val galleryState = mutableStateOf<GalleryState>(GalleryState.Idle)
     private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (::gallery.isInitialized) gallery.pickerResult(uri)
@@ -87,7 +88,10 @@ class MainActivity : ComponentActivity() {
         // Protect credentials, scanned images and subscriber session information from
         // ordinary screenshots, screen recording and recent-task previews.
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        gallery = GalleryImport(applicationContext.contentResolver, galleryWorker) { galleryState.value = it }
+        gallery = GalleryImport(applicationContext.contentResolver, galleryWorker) {
+            galleryState.value = it
+            if (it == GalleryState.Idle) galleryNetwork = null
+        }
         val main = Handler(Looper.getMainLooper())
         val transport = AndroidGatewayTransport(applicationContext) { selected, report, cancelled ->
             main.post {
@@ -227,7 +231,13 @@ class MainActivity : ComponentActivity() {
                                 } else false
                             },
                             silenceAudio = { pendingReadAloud = null; tonePlayer.stop(); speechPlayer.silence() },
-                            scanAccepted = { guidance.emit(SpeechCue.SCAN_ACCEPTED) },
+                            scanAccepted = {
+                                if (!acceptsScanAction(scope)) false
+                                else {
+                                    guidance.emit(SpeechCue.SCAN_ACCEPTED)
+                                    true
+                                }
+                            },
                             profileState = profileState.value,
                             refreshProfiles = { profiles.refresh() },
                             createProfile = { name ->
@@ -289,11 +299,16 @@ class MainActivity : ComponentActivity() {
                             },
                             galleryState = galleryState.value,
                             chooseImage = { mode ->
-                                if (gallery.beginPicker(mode)) {
+                                if (acceptsScanAction(scope) && gallery.beginPicker(mode)) {
+                                    galleryNetwork = scope.network
                                     try { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                                     catch (_: RuntimeException) { gallery.pickerResult(null) }
                                 }
-                            }, confirmImage = gallery::confirm, cancelImage = gallery::cancel,
+                            }, confirmImage = { expected ->
+                                if (acceptsScanAction(scope)) gallery.confirm(expected) else null
+                            }, cancelImage = {
+                                if (acceptsScanAction(scope)) gallery.cancel()
+                            },
                             startLogin = { user, password, mode, consent, saveChoice ->
                                 if (!resumed || !acceptsNetworkAction(scope) || session.busy || profiles.busy ||
                                     (saveChoice != null && !profiles.accepts(saveChoice.profile))) false
@@ -310,6 +325,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Scanning itself is local and must also work without a Wi-Fi gateway.
+    private fun acceptsScanAction(scope: NetworkActionScope): Boolean =
+        started && resumed && scope.sameLifetime(discoveryState.value, inputGeneration.value)
 
     private fun acceptsNetworkAction(scope: NetworkActionScope): Boolean =
         scope.permits(discoveryState.value, inputGeneration.value, started)
@@ -402,6 +421,9 @@ class MainActivity : ComponentActivity() {
         started = true
         startingDiscovery = true
         try { discovery.start() } finally { startingDiscovery = false }
+        // A picker may outlive onStop. Compare its original network with the
+        // newly observed selection, not the temporary Unavailable on stop.
+        if (galleryNetwork != null && galleryNetwork != discoveryState.value) gallery.cancel()
         profiles.reload()
         refreshInitialSession()
     }
