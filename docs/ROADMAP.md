@@ -181,3 +181,7 @@ PR50 corrected head passed both jobs in 46357085604 and merged ce94a90386c942c91
 
 ## Phase 17C — cross-contract authentication audit
 PR51 passed 46371289496 and merged 9e8c3d478e5fbbce96d0a5834282ebfa230a5905. Shared per-attempt POST guard and post-response verification policy; preserve protocol/consent and bounded confirmation, add eight cross-contract regression tests covering all three modes. No new permission/dependency or router change. Field acceptance pending. Next Phase 18: automatic session status and exact card metrics.
+
+
+## Phase 18A — exact status metrics and format consistency
+PR52 passed 46382884038 and merged 2671af4e2296be2fc301af61ce513766ea69b760. Harden raw HTML metric evidence, support explicit Arabic byte units, unify short clock formats, accept only canonical numeric primitives for known JSON metrics without losing account identity or inventing overflow values. Six JVM regression tests. No additional network requests, permission/dependency or router change. Next 18B: lifecycle-aware bounded automatic session refresh. Field acceptance pending.

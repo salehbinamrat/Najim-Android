@@ -107,4 +107,30 @@ class SessionMetricsTest {
         assertEquals(7200L, m.timeLeftSeconds)
         assertNull(metrics(row("حجم البيانات المتبقي", "100")).remainingTotal)
     }
+
+    @Test fun arabicByteUnitIsExactButFractionalBytesAreUnknown() {
+        val m = metrics(row("التحميل", "123 بايت") + row("الرفع", "0 بايت"))
+        assertEquals(123L, m.downloaded?.exactBytes)
+        assertEquals("123 B", m.downloaded?.reported)
+        assertEquals(0L, m.uploaded?.exactBytes)
+        assertNull(StatusFields.parseAmount("1.5 بايت"))
+        assertNull(StatusFields.parseAmount("100 ريال"))
+    }
+
+    @Test fun invisibleCharactersDoNotTurnIntoValidHtmlCounters() {
+        for (bad in listOf("1&#8203;23", "1&shy;23", "1&#8205;23")) {
+            assertNull(metrics(row("bytes-in", bad)).uploaded)
+        }
+        assertNull(metrics(row("bytes-&#8203;in", "123")).uploaded)
+        assertEquals(123L, metrics(row("bytes-in", "<span>123</span>")).uploaded?.exactBytes)
+    }
+
+    @Test fun shortClockFieldsAreConsistentWithCallback() {
+        val m = metrics(row("connected / left", "5:9 / 1:2:3"))
+        assertEquals(309L, m.uptimeSeconds)
+        assertEquals(3723L, m.timeLeftSeconds)
+        assertNull(StatusFields.parseDuration("1:60"))
+        assertNull(StatusFields.parseDuration("1:2:60"))
+    }
+
 }

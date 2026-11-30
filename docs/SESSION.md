@@ -21,3 +21,7 @@ Reference: https://help.mikrotik.com/docs/spaces/ROS/pages/87162881/Hotspot%2Bcu
 
 
 Phase 11A: configured session-timeout is not remaining time. Generic balance and upload/download labels require explicit byte units; bare numbers are allowed only in explicitly byte-labelled fields. Hidden descendants cannot establish metric or heading evidence. External CSS is not evaluated; unknown values are left unknown.
+
+
+## Phase 18A — precise metric decoding
+PR52 exact head passed both jobs in 46382884038 and merged 2671af4e2296be2fc301af61ce513766ea69b760. Reviewed pinned Najmhotspot/Najimspeed status.html: named string counters, short clock fields and Arabic byte units in Najmhotspot HTML. Preserve raw decoded HTML labels/values instead of Jsoup text normalization; invisible characters cannot turn malformed counters into exact values. Recognize explicit Arabic بايت as bytes; reject fractional bytes. Share duration parser for one/two-digit colon components across HTML and JSON. Accept canonical nonnegative integer JSON primitives only for the five known status metrics (up to 19 digits; overflow remains unknown); exact username remains a string, other primitives remain restricted. Preserve reported rounded units, zero-timeout ambiguity, no inferred balance, no additional requests. Six JVM tests. Numeric JSON fixtures are compatibility extensions, not captured firmware responses; no claim of all portal support. Physical RouterOS v6/UM v6 acceptance pending. No new dependency/permission/router changes.
