@@ -62,19 +62,16 @@ internal class AndroidGatewayTransport(context: Context,
         val protocol = if (legacy) LoginProtocol.HTTP_PAP else LoginProtocol.HTTPS_PAP
         val transport = createTransport(protocol, consent && legacy, cancelled)
         val current = { if (!cancelled() && resolve(selected) != null) selected else DiscoveryState.Unavailable }
-        var callback = false
-        val status: (DiscoveryState.Ready) -> SessionStatus = { network ->
-            readStatus(network, transport, current, protocol, consent && legacy) { callback = it }
-        }
-        return SessionLogoutFlow(status, { network ->
-            if (callback) transport.logoutCallback(network) else transport.logout(network)
-        }, current, legacy, consent).logout(selected, account)
+        return SessionLogoutCoordinator(
+            transport::readCallbackStatus, transport::read,
+            transport::logoutCallback, transport::logout,
+            current, protocol, consent
+        ).logout(selected, account)
     }
 
     private fun readStatus(selected: DiscoveryState.Ready, transport: GatewayTransport,
                            current: () -> DiscoveryState, protocol: LoginProtocol, consent: Boolean,
-                           report: (GatewayDiagnostic) -> Unit = {},
-                           callbackUsed: (Boolean) -> Unit = {}): SessionStatus {
+                           report: (GatewayDiagnostic) -> Unit = {}): SessionStatus {
         if (current() != selected) {
             val vpn = runCatching { manager?.let { WifiNetworkResolver.capture(it).vpnActive } == true }.getOrDefault(false)
             report(GatewayDiagnostic(protocol, if (vpn) GatewayDiagnostic.Kind.VPN else GatewayDiagnostic.Kind.NETWORK_CHANGED))
@@ -89,7 +86,6 @@ internal class AndroidGatewayTransport(context: Context,
         }
         val fallback = parsed == null && NajmCallback.allowsTraditionalFallback(reply)
         report(GatewayDiagnostic.from(protocol, reply, parsed, fallback))
-        callbackUsed(parsed != null)
         if (parsed != null) return parsed
         if (fallback)
             return SessionStatusFlow(transport::read, current, protocol, consent).refresh(selected)

@@ -79,4 +79,13 @@ class SessionLogoutFlowTest {
         assertEquals(LogoutResult.NETWORK_CHANGED, f.run())
         assertTrue(f.calls.isEmpty())
     }
+
+    @Test fun rejectedEndpointOrChangedRouteDoesNotProbeAfterSubmission() {
+        for (reply in listOf(ExchangeResult.UnsupportedEndpoint, ExchangeResult.NetworkChanged)) {
+            val f = Fixture(listOf(active()), reply = reply)
+            assertEquals(LogoutResult.UNVERIFIED, f.run())
+            assertEquals(listOf("STATUS", "POST"), f.calls)
+        }
+    }
+
 }
