@@ -10,7 +10,7 @@ internal object NajmCallback {
     // Reject duplicate fields, malformed escapes, trailing content and other shapes.
     private val member = Regex("""[ \t\r\n]*"([a-z_]+)"[ \t\r\n]*:[ \t\r\n]*(?:"([^"\\\x00-\x1f]*)"|(true|false|1|0))[ \t\r\n]*([,}])""")
 
-    private fun fields(response: ExchangeResult, codes: Set<Int>): Map<String, String>? {
+    private fun fields(response: ExchangeResult, codes: Set<Int>, challenge: Boolean = false): Map<String, String>? {
         val received = response as? ExchangeResult.Received ?: return null
         if (received.statusCode !in codes || received.body.isEmpty() ||
             received.body.size > GatewayTransport.MAX_RESPONSE_BYTES) return null
@@ -22,7 +22,9 @@ internal object NajmCallback {
             val match = member.matchAt(text, cursor) ?: return null
             val key = match.groupValues[1]
             val primitive = match.groups[3]?.value
-            if (primitive != null && key != "logged_in") return null
+            if (challenge && key == "enabled") {
+                if (primitive !in setOf("true", "false")) return null
+            } else if (primitive != null && key != "logged_in") return null
             if (values.put(key, primitive ?: match.groupValues[2]) != null) return null
             cursor = match.range.last + 1
             if (match.groupValues[4] == "}") return values.takeIf { cursor == text.length }
@@ -38,6 +40,15 @@ internal object NajmCallback {
         "yes", "true", "1" -> true
         "no", "false", "0" -> false
         else -> null
+    }
+
+    fun chapChallenge(response: ExchangeResult): ChapChallenge? {
+        val data = fields(response, setOf(200), challenge = true) ?: return null
+        if (data.keys != setOf("action", "enabled", "id", "challenge") ||
+            data["action"] != "onChapChallenge" || data["enabled"] != "true") return null
+        val id = ChapCallbackBytes.decode(data.getValue("id"), 1) ?: return null
+        val bytes = ChapCallbackBytes.decode(data.getValue("challenge"), 16) ?: return null
+        return ChapChallenge(id.single().toInt() and 255, bytes)
     }
 
     fun status(response: ExchangeResult, legacy: Boolean): SessionStatus? {
@@ -111,7 +122,8 @@ internal class NajmCallbackFlow(
     private val protocol: LoginProtocol,
     private val consent: Boolean,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
-    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L }
+    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val readChallenge: ((DiscoveryState.Ready) -> ExchangeResult)? = null
 ) {
     fun login(selected: DiscoveryState.Ready, username: String, password: String?): GatewayLoginResult? {
         val invalid = LoginRequest.validateInput(selected, current(), username, password, protocol, consent)
@@ -134,13 +146,20 @@ internal class NajmCallbackFlow(
             SessionStatus.LoggedOut -> Unit
             else -> return GatewayLoginResult.BASELINE_UNKNOWN
         }
-        // Reference is PAP only; do not send plaintext credentials when CHAP was selected.
-        if (protocol == LoginProtocol.HTTP_CHAP) return GatewayLoginResult.UNSUPPORTED_PORTAL
-        val prepared = LoginRequest.prepare(selected, current(), username, password, protocol, consent)
+        val challenge = if (protocol == LoginProtocol.HTTP_CHAP) {
+            val fetch = readChallenge ?: return GatewayLoginResult.UNSUPPORTED_PORTAL
+            val response = fetch(selected)
+            if (current() != selected || response == ExchangeResult.NetworkChanged)
+                return GatewayLoginResult.NETWORK_CHANGED
+            if (response !is ExchangeResult.Received) return GatewayLoginResult.TRANSPORT_UNAVAILABLE
+            NajmCallback.chapChallenge(response) ?: return GatewayLoginResult.UNSUPPORTED_PORTAL
+        } else null
+        val prepared = LoginRequest.prepare(selected, current(), username, password, protocol, consent, challenge)
         if (prepared !is Preparation.Ready) return GatewayLoginResult.NETWORK_CHANGED
-        // Match the reference: omit password entirely in username-only mode.
-        val request = if (password == null) Preparation.Ready(prepared.networkId, prepared.endpoint,
-            prepared.formBody.substringBefore("&password="), protocol) else prepared
+        // CHAP must send a digest even for an empty password; PAP omits absent passwords.
+        val request = if (password == null && protocol != LoginProtocol.HTTP_CHAP)
+            Preparation.Ready(prepared.networkId, prepared.endpoint,
+                prepared.formBody.substringBefore("&password="), protocol) else prepared
         val posted = submit(selected, request)
         if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
         NajmCallback.rejection(posted)?.let {
