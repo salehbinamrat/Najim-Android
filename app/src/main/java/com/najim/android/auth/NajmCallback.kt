@@ -93,9 +93,14 @@ internal object NajmCallback {
 
     fun rejection(response: ExchangeResult): GatewayLoginResult? {
         val data = fields(response, setOf(200, 400, 401, 403)) ?: return null
-        if (data["action"] != "onLoginError" || loggedIn(data["logged_in"]) != false) return null
-        val original = data["error_orig"].orEmpty().let(::decode)
-            ?.let(RouterErrorParser::classifyExplicit) ?: GatewayLoginResult.REQUEST_REJECTED
+        if (data["action"] != "onLoginError") return null
+        // A contradictory error envelope is never positive evidence.
+        if (loggedIn(data["logged_in"]) != false) return GatewayLoginResult.REQUEST_REJECTED
+        val originalText = data["error_orig"].orEmpty().let(::decode)
+            ?: return GatewayLoginResult.REQUEST_REJECTED
+        if (RouterErrorParser.isExplicitGenericRejection(originalText))
+            return GatewayLoginResult.REQUEST_REJECTED
+        val original = RouterErrorParser.classifyExplicit(originalText)
         val translated = data["error"].orEmpty().let(::decode)
             ?.let(RouterErrorParser::classifyExplicit) ?: GatewayLoginResult.REQUEST_REJECTED
         // Reference considers both fields. Prefer a recognized original reason,

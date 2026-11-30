@@ -47,8 +47,83 @@ internal object RouterErrorParser {
         "radius server not responding" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
         "الحساب لم يستجب، ولا يعني ذلك انتهاء الكرت" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
         "no valid profile found" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
-        "لا توجد باقة صالحة حاليا" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE
+        "لا توجد باقة صالحة حاليا" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
+        "user does not exist" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "username does not exist" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "unknown user" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "unknown username" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "no such user" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "account not found" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "no such account" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "اسم المستخدم غير موجود" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "الحساب غير موجود" to GatewayLoginResult.ROUTER_USER_NOT_FOUND,
+        "wrong password" to GatewayLoginResult.ROUTER_INVALID_PASSWORD,
+        "bad password" to GatewayLoginResult.ROUTER_INVALID_PASSWORD,
+        "download limit reached" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "upload limit reached" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "bytes limit reached" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "data quota exceeded" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "no more traffic" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "data allowance exhausted" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "نفدت البيانات" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "انتهت البيانات" to GatewayLoginResult.ROUTER_DATA_LIMIT,
+        "time limit reached" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+        "no more uptime" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+        "online time limit reached" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+        "انتهى وقت الاستخدام" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+        "نفد وقت الاتصال" to GatewayLoginResult.ROUTER_TIME_LIMIT,
+        "user expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "expired account" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "profile expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "validity expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "user validity expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "validity period expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "card expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "account has expired" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "انتهت صلاحية الباقة" to GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED,
+        "no more sessions are allowed" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "session limit reached" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "session limit exceeded" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "too many concurrent sessions" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "too many active sessions" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "only one login per user" to GatewayLoginResult.ROUTER_SESSION_LIMIT,
+        "user already logged" to GatewayLoginResult.ROUTER_ALREADY_LOGGED_IN,
+        "user is online" to GatewayLoginResult.ROUTER_ALREADY_LOGGED_IN,
+        "already in use" to GatewayLoginResult.ROUTER_ALREADY_LOGGED_IN,
+        "not allowed to log in from this mac" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "mac address not allowed" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "mac mismatch" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "not allowed from this device" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "الجهاز غير مسموح" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "هذا الجهاز غير مصرح" to GatewayLoginResult.ROUTER_DEVICE_RESTRICTED,
+        "radius server timed out" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "radius server unreachable" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "radius server unavailable" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "no response from radius" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "no reply from radius" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "cannot contact radius" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "authentication server not responding" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "authentication server unreachable" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "خادم المصادقة لا يستجيب" to GatewayLoginResult.ROUTER_RADIUS_TIMEOUT,
+        "no valid profile" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
+        "no profile available" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
+        "no active profile" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE,
+        "لا توجد باقة صالحة" to GatewayLoginResult.ROUTER_NO_VALID_PROFILE
     )
+
+    // These reasons explicitly reject authentication without identifying why.
+    // A translated message cannot turn a generic RADIUS rejection into expiry.
+    private val genericRejections = setOf(
+        "authentication failed", "access-reject", "access reject", "radius reject",
+        "radius rejection", "access denied by radius", "radius access-reject",
+        "quota exceeded", "usage limit reached", "limit reached",
+        "not enough credit", "insufficient credit", "insufficient balance",
+        "out of credit", "no credit", "balance exhausted", "credit limit reached",
+        "zero balance", "credit exhausted", "انتهى الرصيد", "نفد الرصيد", "الرصيد غير كاف"
+    )
+
+    internal fun isExplicitGenericRejection(value: String): Boolean =
+        normalize(value) in genericRejections
 
     fun parse(origin: URI, response: ExchangeResult.Received): GatewayLoginResult? {
         if (response.statusCode !in setOf(200, 400, 401, 403) ||
@@ -77,5 +152,5 @@ internal object RouterErrorParser {
         messages[normalize(value)] ?: GatewayLoginResult.REQUEST_REJECTED
 
     private fun normalize(value: String): String =
-        spaces.replace(value.trim(), " ").trimEnd('.', '!', '،', '。').trim().lowercase()
+        spaces.replace(value.trim(), " ").trimEnd('.', '!', '،', '。').trim().lowercase(java.util.Locale.ROOT)
 }
