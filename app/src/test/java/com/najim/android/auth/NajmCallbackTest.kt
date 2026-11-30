@@ -184,4 +184,35 @@ class NajmCallbackTest {
         val response = reply("""{"logged_in":"no","action":"onLoginError","error_orig":"unrecognized","error":"radius%20timeout"}""", 403)
         assertEquals(GatewayLoginResult.ROUTER_RADIUS_TIMEOUT, NajmCallback.rejection(response))
     }
+
+    @Test fun integerJsonCountersRemainExactAndKeepLeadingZeroIdentity() {
+        val status = NajmCallback.status(reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":0,"bytes_out":9007199254740993,"remain_bytes_total":123,"uptime":61,"session_time_left":0}"""), true) as SessionStatus.Active
+        assertEquals("0012", status.account.username)
+        assertEquals(0L, status.account.metrics.uploaded?.exactBytes)
+        assertEquals(9007199254740993L, status.account.metrics.downloaded?.exactBytes)
+        assertEquals(123L, status.account.metrics.remainingTotal?.exactBytes)
+        assertEquals(61L, status.account.metrics.uptimeSeconds)
+        assertNull(status.account.metrics.timeLeftSeconds)
+    }
+
+    @Test fun overflowCounterDoesNotInventValueOrDiscardValidIdentity() {
+        val status = NajmCallback.status(reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":9223372036854775808,"bytes_out":1}"""), false) as SessionStatus.Active
+        assertNull(status.account.metrics.uploaded)
+        assertEquals(1L, status.account.metrics.downloaded?.exactBytes)
+        assertEquals("0012", status.account.username)
+    }
+
+    @Test fun numericPrimitivesRestrictedToKnownCountersAndLoginFlags() {
+        for (json in listOf(
+            """{"action":"onStatusQuery","logged_in":true,"username":12}""",
+            """{"action":"onStatusQuery","logged_in":2,"username":"0012"}""",
+            """{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":true}""",
+            """{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":01}""",
+            """{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":1.5}""",
+            """{"action":"onStatusQuery","logged_in":true,"username":"0012","unknown":3}""")) {
+            assertNull(NajmCallback.status(reply(json), true))
+        }
+        assertNull(NajmCallback.chapChallenge(reply("""{"action":"onChapChallenge","enabled":1,"id":"%01","challenge":"%02"}""")))
+    }
+
 }

@@ -18,7 +18,7 @@ internal data class SessionMetrics(
 
 internal object StatusFields {
     private val hiddenStyle = Regex("""(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b""", RegexOption.IGNORE_CASE)
-    private val amount = Regex("""([0-9]{1,19})(?:\.([0-9]{1,3}))?\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)?""", RegexOption.IGNORE_CASE)
+    private val amount = Regex("""([0-9]{1,19})(?:\.([0-9]{1,3}))?\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB|بايت)?""", RegexOption.IGNORE_CASE)
     private val duration = Regex("""(?:([0-9]{1,9})w)?(?:([0-9]{1,9})d)?(?:([0-9]{1,9})h)?(?:([0-9]{1,9})m)?(?:([0-9]{1,9})s)?""")
     private const val MAX_SECONDS = 3_155_760_000L
 
@@ -44,12 +44,14 @@ internal object StatusFields {
             else {
                 val value = if (preserveValue) cells[1].wholeText().trim { it in " \t\r\n" }
                     else cells[1].text().trim()
-                cells[0].text().trim().trimEnd(':').lowercase() to value
+                val label = if (preserveValue) cells[0].wholeText().trim { it in " \t\r\n" }
+                    else cells[0].text().trim()
+                label.trimEnd(':').lowercase(java.util.Locale.ROOT) to value
             }
         }
 
     fun parse(doc: Document): SessionMetrics {
-        val rows = rows(doc)
+        val rows = rows(doc, preserveValue = true)
         fun values(vararg labels: String) = rows.filter { it.first in labels }.map { it.second }
         fun part(index: Int, vararg labels: String): List<String> = values(*labels).map {
             val pieces = it.split('/')
@@ -85,20 +87,20 @@ internal object StatusFields {
         val integer = match.groupValues[1].toLongOrNull() ?: return null
         val fractional = match.groupValues[2]
         val unit = match.groupValues[3]
-        if (unit.isEmpty() || unit.equals("B", true)) {
+        if (unit.isEmpty() || unit.equals("B", true) || unit == "بايت") {
             if (fractional.isNotEmpty()) return null
             return DataAmount("$integer B", integer)
         }
         val number = if (fractional.isEmpty()) "$integer" else "$integer.$fractional"
-        return DataAmount(number + " " + unit.uppercase().replace("IB", "iB"), null)
+        return DataAmount(number + " " + unit.uppercase(java.util.Locale.ROOT).replace("IB", "iB"), null)
     }
 
     internal fun parseDuration(value: String): Long? {
         val raw = value.trim()
         if (raw.isEmpty()) return null
         if (raw.all { it in '0'..'9' }) return raw.toLongOrNull()?.takeIf { it <= MAX_SECONDS }
-        // Najm callback can also return MM:SS or HHH:MM:SS.
-        val clock = Regex("""[0-9]{1,9}:[0-9]{2}(?::[0-9]{2})?""")
+        // RouterOS templates may emit one or two digits after a colon.
+        val clock = Regex("""[0-9]{1,9}:[0-9]{1,2}(?::[0-9]{1,2})?""")
         if (clock.matches(raw)) {
             val parts = raw.split(':').map { it.toLong() }
             if (parts.drop(1).any { it >= 60 }) return null

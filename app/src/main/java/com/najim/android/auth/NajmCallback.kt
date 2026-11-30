@@ -8,9 +8,13 @@ import java.net.URLDecoder
 internal object NajmCallback {
     // The reference emits a flat object of string values, URL-escaped identity/error.
     // Reject duplicate fields, malformed escapes, trailing content and other shapes.
-    private val member = Regex("""[ \t\r\n]*"([a-z_]+)"[ \t\r\n]*:[ \t\r\n]*(?:"([^"\\\x00-\x1f]*)"|(true|false|1|0))[ \t\r\n]*([,}])""")
+    private val member = Regex("""[ \t\r\n]*"([a-z_]+)"[ \t\r\n]*:[ \t\r\n]*(?:"([^"\\\x00-\x1f]*)"|(true|false|0|[1-9][0-9]{0,18}))[ \t\r\n]*([,}])""")
 
-    private fun fields(response: ExchangeResult, codes: Set<Int>, challenge: Boolean = false): Map<String, String>? {
+    private val numericMetrics = setOf("bytes_in", "bytes_out", "remain_bytes_total",
+        "uptime", "session_time_left")
+
+    private fun fields(response: ExchangeResult, codes: Set<Int>, challenge: Boolean = false,
+                       statusMetrics: Boolean = false): Map<String, String>? {
         val received = response as? ExchangeResult.Received ?: return null
         if (received.statusCode !in codes || received.body.isEmpty() ||
             received.body.size > GatewayTransport.MAX_RESPONSE_BYTES) return null
@@ -24,7 +28,11 @@ internal object NajmCallback {
             val primitive = match.groups[3]?.value
             if (challenge && key == "enabled") {
                 if (primitive !in setOf("true", "false")) return null
-            } else if (primitive != null && key != "logged_in") return null
+            } else if (primitive != null) {
+                val valid = if (key == "logged_in") primitive in setOf("true", "false", "1", "0")
+                    else statusMetrics && key in numericMetrics && primitive.all { it in '0'..'9' }
+                if (!valid) return null
+            }
             if (values.put(key, primitive ?: match.groupValues[2]) != null) return null
             cursor = match.range.last + 1
             if (match.groupValues[4] == "}") return values.takeIf { cursor == text.length }
@@ -52,7 +60,7 @@ internal object NajmCallback {
     }
 
     fun status(response: ExchangeResult, legacy: Boolean): SessionStatus? {
-        val data = fields(response, setOf(200)) ?: return null
+        val data = fields(response, setOf(200), statusMetrics = true) ?: return null
         if (data["action"] != "onStatusQuery") return null
         if (loggedIn(data["logged_in"]) == false) {
             return if (data["username"].isNullOrEmpty()) SessionStatus.LoggedOut else SessionStatus.Unknown
@@ -62,16 +70,7 @@ internal object NajmCallback {
         if (VoucherInput.validate(user).error != null || VoucherInput.normalize(user) != user)
             return SessionStatus.Unknown
         fun amount(key: String) = data[key]?.let(StatusFields::parseAmount)
-        fun time(key: String): Long? {
-            val value = data[key]?.trim() ?: return null
-            // All three supplied portals permit one or two digits after a colon.
-            val clock = Regex("""[0-9]{1,9}(?::[0-9]{1,2}){1,2}""")
-            if (clock.matches(value)) {
-                val parts = value.split(':')
-                return StatusFields.parseDuration(parts.first() + parts.drop(1).joinToString("") { ":" + it.padStart(2, '0') })
-            }
-            return StatusFields.parseDuration(value)
-        }
+        fun time(key: String) = data[key]?.let(StatusFields::parseDuration)
         return SessionStatus.Active(PortalPage.AccountStatus(user, SessionMetrics(
             uploaded = amount("bytes_in"), downloaded = amount("bytes_out"),
             remainingTotal = amount("remain_bytes_total"), uptimeSeconds = time("uptime"),
