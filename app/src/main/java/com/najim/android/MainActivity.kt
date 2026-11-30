@@ -260,16 +260,21 @@ class MainActivity : ComponentActivity() {
                             },
                             statusDiagnostics = statusDiagnostics.value,
                             refreshSession = { legacy, consent ->
-                                if (attemptState.value == LoginAttemptState.Running ||
+                                if (!resumed || !acceptsNetworkAction(scope) ||
+                                    attemptState.value == LoginAttemptState.Running ||
                                     attemptState.value == LoginAttemptState.Cancelling ||
                                     galleryState.value != GalleryState.Idle) false
-                                else session.refresh(discoveryState.value, legacy, consent)
-                            }, clearSession = session::invalidate,
+                                else session.refresh(scope.network, legacy, consent)
+                            }, clearSession = {
+                                if (resumed && scope.permits(discoveryState.value, inputGeneration.value, started))
+                                    session.invalidate()
+                            },
                             logoutSession = { expected, consent ->
-                                if (attemptState.value == LoginAttemptState.Running ||
+                                if (!resumed || !acceptsNetworkAction(scope) ||
+                                    attemptState.value == LoginAttemptState.Running ||
                                     attemptState.value == LoginAttemptState.Cancelling ||
                                     galleryState.value != GalleryState.Idle) false
-                                else session.logout(discoveryState.value, expected, consent)
+                                else session.logout(scope.network, expected, consent)
                             },
                             galleryState = galleryState.value,
                             chooseImage = { mode ->

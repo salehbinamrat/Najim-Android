@@ -303,4 +303,19 @@ class SessionRefreshControllerTest {
         assertFalse(SessionPollPolicy.eligible(SessionViewState.Loading))
         assertFalse(SessionPollPolicy.eligible(SessionViewState.LoggingOut))
     }
+
+    @Test fun contradictoryTransportLabelCannotPublishActiveOrAuthorizeActions() {
+        for (legacy in listOf(false, true)) {
+            val states = mutableListOf<SessionViewState>()
+            val controller = SessionRefreshController(Executor { it.run() }, { it() },
+                { _, _, _, _ -> SessionStatus.Active(PortalPage.AccountStatus("0012"), !legacy) },
+                { states.add(it) })
+            assertTrue(controller.refresh(wifi, legacy, legacy))
+            val result = states.last() as SessionViewState.Snapshot
+            assertEquals(SessionStatus.Unknown, result.status)
+            assertFalse(controller.refreshPeriodic(wifi, result))
+            assertFalse(controller.logout(wifi, result, true))
+        }
+    }
+
 }

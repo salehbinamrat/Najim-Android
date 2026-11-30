@@ -26,8 +26,9 @@ internal class SessionLogoutFlow(
         if (current() != selected) return LogoutResult.NETWORK_CHANGED
 
         // Submit once. Even a lost response may mean the gateway received it.
-        submit(selected)
-        if (current() != selected) return LogoutResult.UNVERIFIED
+        val submitted = submit(selected)
+        if (current() != selected || submitted == ExchangeResult.NetworkChanged ||
+            submitted == ExchangeResult.UnsupportedEndpoint) return LogoutResult.UNVERIFIED
         val after = status(selected)
         if (current() != selected) return LogoutResult.UNVERIFIED
         return when (after) {

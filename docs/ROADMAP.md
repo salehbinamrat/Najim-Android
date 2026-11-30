@@ -189,3 +189,7 @@ PR52 passed 46382884038 and merged 2671af4e2296be2fc301af61ce513766ea69b760. Har
 
 ## Phase 18B — foreground-only bounded periodic session status
 PR53 passed 46388988641 and merged c5d5ffa4e666ef7671a6cf2fc5cd04eecc6a5c3e. One 60-second delayed read per coherent active Home snapshot, same protocol, no periodic fallback/retry after non-active status. Stop timer off Home, on pause, confirmation or busy state, gate dispatch against current network generation and exact active snapshot. Five JVM tests; no new permissions/dependencies or router changes. Real lifecycle and load acceptance pending. Next 18C: audit session identity, stale data and logout consistency.
+
+
+## Phase 18C — session identity and logout audit
+PR54 passed 46397697582 and merged e51ca30ebff0243b5662d0d07e812734a523076b. Pin logout preflight contract for submission and confirmation, reject unsupported/changed routes and contradictory protocol evidence, gate stale UI actions. Ten JVM tests, no permissions/dependencies or router change. Field acceptance pending. Next Phase 19: typed error classification and sanitized diagnostics.

@@ -163,7 +163,10 @@ internal class SessionRefreshController(
         if (disposed) return
         if (attempt.get()) resumeAutomaticOrIdle()
         else {
-            val next = SessionViewState.Snapshot(result, legacy)
+            // A contradictory transport label must never authorize polling or logout.
+            val coherent = if (result is SessionStatus.Active && result.legacy != legacy)
+                SessionStatus.Unknown else result
+            val next = SessionViewState.Snapshot(coherent, legacy)
             snapshot = next
             publish(next)
         }
