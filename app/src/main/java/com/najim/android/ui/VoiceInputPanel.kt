@@ -22,7 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.najim.android.R
-import com.najim.android.domain.SpokenVoucher
+import com.najim.android.domain.SpokenReview
 
 /** Local recognition preferred. System provider only after separate explicit consent;
  * no automatic fallback, audio files, password dictation or automatic login.
@@ -35,7 +35,7 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
     val currentListening by rememberUpdatedState(onListening)
     val currentAccepted by rememberUpdatedState(onAccepted)
     val currentEnabled by rememberUpdatedState(enabled)
-    var candidates by remember { mutableStateOf<List<String>>(emptyList()) }
+    var review by remember { mutableStateOf<SpokenReview?>(null) }
     var systemConfirmation by remember { mutableStateOf(false) }
     var language by remember { mutableStateOf("ar-SA") }
     var notice by remember { mutableStateOf<Int?>(null) }
@@ -65,7 +65,7 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 finish()
-                candidates = emptyList()
+                review = null
                 systemConfirmation = false
             }
         }
@@ -73,17 +73,19 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             finish()
-            candidates = emptyList()
+            review = null
         }
     }
     LaunchedEffect(enabled) {
         if (!enabled) {
             finish()
-            candidates = emptyList()
+            review = null
         }
     }
     fun begin(systemProvider: Boolean) {
-        candidates = emptyList()
+        if (!currentEnabled || recognizer != null ||
+            !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        review = null
         notice = null
         if (!systemProvider && !localAvailable()) {
             notice = R.string.voice_unavailable
@@ -123,13 +125,13 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                     }
                     override fun onResults(results: Bundle?) {
                         if (recognizer !== instance) return
-                        val options = if (currentEnabled &&
+                        val next = if (currentEnabled &&
                             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-                            SpokenVoucher.reviewOptions(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
-                        else emptyList()
+                            SpokenReview.from(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+                        else null
                         finish()
-                        candidates = options
-                        notice = if (options.isEmpty()) R.string.voice_failed else null
+                        review = next
+                        notice = if (next == null) R.string.voice_failed else null
                     }
                 })
                 val limit = Runnable {
@@ -154,9 +156,9 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; candidates = emptyList() },
+        FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; review = null },
             enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_arabic)) })
-        FilterChip(selected = language == "en-US", onClick = { language = "en-US"; candidates = emptyList() },
+        FilterChip(selected = language == "en-US", onClick = { language = "en-US"; review = null },
             enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_english)) })
     }
     OutlinedButton(onClick = { begin(false) }, enabled = enabled && !listening,
@@ -185,15 +187,23 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         }
     }
     notice?.let { StatusNotice(stringResource(it)) }
-    if (candidates.isNotEmpty() && enabled) {
-        Text(stringResource(R.string.voice_review))
-        for (reviewed in candidates) {
-            OutlinedButton(onClick = { candidates = emptyList(); currentAccepted(reviewed) },
-                modifier = Modifier.fillMaxWidth()) {
+    val displayed = review
+    if (displayed != null && enabled && !listening) {
+        Text(stringResource(if (displayed.options.size > 1) R.string.voice_review_multiple else R.string.voice_review))
+        for ((index, reviewed) in displayed.options.withIndex()) {
+            OutlinedButton(onClick = {
+                if (currentEnabled && !listening &&
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    displayed.select(review, index)?.let { selected ->
+                        review = null
+                        currentAccepted(selected)
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.voice_accept_number, reviewed))
             }
         }
-        OutlinedButton(onClick = { candidates = emptyList() }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { if (review === displayed) review = null }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.voice_discard))
         }
     }

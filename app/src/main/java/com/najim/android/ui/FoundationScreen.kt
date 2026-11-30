@@ -200,12 +200,14 @@ internal fun FoundationScreen(
                 VoiceInputPanel(lifecycleOwner, enabled = !otherBusy && !galleryActive,
                     onListening = { voiceBusy = it }, silenceAudio = silenceAudio,
                     onAccepted = { code ->
-                        username = code
-                        password = ""
-                        passwordVisible = false
-                        consent = false
-                        saveApproved = false
-                        legacySaveApproved = false
+                        if (section == NajimSection.LOGIN && scanAccepted()) {
+                            username = code
+                            password = ""
+                            passwordVisible = false
+                            consent = false
+                            saveApproved = false
+                            legacySaveApproved = false
+                        }
                     })
                 ScanPanel(lifecycleOwner, scanMode, { scanMode = it }, !busy, galleryState,
                     chooseImage, confirmImage, cancelImage, onCode = { code ->

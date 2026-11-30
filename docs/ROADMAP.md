@@ -217,3 +217,7 @@ PR59 passed 46501693055 and merged d9af983a9d6ccce732b0e7fbda8c50063cae5d20. Cam
 
 ## Phase 20C — OCR/QR lifetime and resource audit
 PR60 passed 46504811692 and merged d71ac7d650bd649ad08dffde0292839a4c8ee12f. Share camera/gallery image lease, reserve cancelled picker callback slot, gate exact candidate and current foreground selection, handle provider close failures, expand four-variant field checklist. Six JVM tests. No new permission/dependency or router change. Native recognition, offline model availability, latency and memory field evidence pending. Next Phase 21: voice input and guidance.
+
+
+## Phase 21A — explicit spoken-digit review
+PR61 exact head passed both jobs in 46521006658 and merged 8dc48492156f43fa2a10992f232c8b0fd273c7d6. Extend exact Arabic single-digit spelling variants, normalize locale independently, reject malformed UTF-16/control/format input, allow ordinary and nonbreaking space token separators. No homophone guessing, compound number expansion or password dictation. Wrap valid alternatives in one identity-scoped review; accept only exact currently displayed review/index in resumed enabled UI, then gate against current login section and network/form lifetime. Clarify differing alternatives in Arabic. Six JVM tests. Existing 4–32 digit scan bounds and explicit system-provider consent remain. No new permissions, dependencies or router changes. Actual speech inference, Arabic model support, accessibility and latency require field evidence. Next 21B: Arabic spoken guidance and typed session summaries.
