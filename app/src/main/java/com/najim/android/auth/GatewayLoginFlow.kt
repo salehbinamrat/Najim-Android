@@ -68,19 +68,14 @@ internal class GatewayLoginFlow(
         val posted = submit(selected, prepared)
         // A request can reach the gateway even if its response is lost. Never auto-retry.
         if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
-        when (posted) {
-            is ExchangeResult.Received -> {
-                val rejection = RouterErrorParser.parse(origin, posted)
-                if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
-                if (rejection != null) return rejection
-                if (posted.statusCode !in 200..399) return GatewayLoginResult.REQUEST_REJECTED
-            }
-            // A lost or oversized response is ambiguous, not evidence of failure.
-            // One independent read may resolve the outcome; never repeat the POST.
-            ExchangeResult.TransportFailure, ExchangeResult.ResponseTooLarge -> Unit
-            ExchangeResult.NetworkChanged, ExchangeResult.UnsupportedEndpoint ->
-                return GatewayLoginResult.SESSION_UNVERIFIED
+        if (posted is ExchangeResult.Received) {
+            val rejection = RouterErrorParser.parse(origin, posted)
+            if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
+            if (rejection != null) return rejection
         }
+        if (!LoginPostPolicy.canVerify(posted))
+            return if (posted is ExchangeResult.Received) GatewayLoginResult.REQUEST_REJECTED
+            else GatewayLoginResult.SESSION_UNVERIFIED
 
         // Independent local status fetch; never follow the POST redirect.
         if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
