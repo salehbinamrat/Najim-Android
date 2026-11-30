@@ -25,7 +25,8 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                          clear: () -> Unit, logout: (SessionViewState.Snapshot, Boolean) -> Boolean,
                          readAloud: (SessionViewState.Snapshot) -> Boolean,
                          diagnostics: List<GatewayDiagnostic>, foreground: Boolean,
-                         poll: (SessionViewState.Snapshot) -> Boolean) {
+                         poll: (SessionViewState.Snapshot) -> Boolean,
+                         allowDiagnosticCopy: (SessionViewState.Snapshot, List<GatewayDiagnostic>) -> Boolean) {
     var confirmHttp by remember(network, state) { mutableStateOf(false) }
     var confirmLogout by remember(network, state) { mutableStateOf(false) }
     var readFailed by remember(network, state) { mutableStateOf(false) }
@@ -69,7 +70,9 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                 is SessionViewState.Snapshot -> {
                     SessionSnapshot(state.status)
                     if (state.status !is SessionStatus.Active && state.status != SessionStatus.LoggedOut &&
-                        diagnostics.isNotEmpty()) StatusDiagnostics(diagnostics)
+                        diagnostics.isNotEmpty()) StatusDiagnostics(diagnostics) {
+                            allowDiagnosticCopy(state, diagnostics)
+                        }
                     Text(stringResource(R.string.session_snapshot_note),
                         style = MaterialTheme.typography.bodySmall)
                     if (state.legacy) Text(stringResource(R.string.session_legacy_warning),
@@ -214,7 +217,7 @@ private fun MetricTile(metric: MetricValue, modifier: Modifier) {
 
 
 @Composable
-private fun StatusDiagnostics(reports: List<GatewayDiagnostic>) {
+private fun StatusDiagnostics(reports: List<GatewayDiagnostic>, allowCopy: () -> Boolean) {
     val lines = reports.map { report ->
         val reason = stringResource(when (report.kind) {
             GatewayDiagnostic.Kind.VPN -> R.string.diagnostic_vpn
@@ -237,6 +240,6 @@ private fun StatusDiagnostics(reports: List<GatewayDiagnostic>) {
     for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = {
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(title, lines.joinToString("\n")))
+        if (allowCopy()) clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(title, lines.joinToString("\n")))
     }) { Text(stringResource(R.string.diagnostic_copy)) }
 }

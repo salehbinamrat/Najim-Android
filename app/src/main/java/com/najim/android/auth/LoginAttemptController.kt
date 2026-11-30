@@ -25,12 +25,14 @@ internal class LoginAttemptController(
     private var token: AtomicBoolean? = null
     private var selectedNetwork: DiscoveryState.Ready? = null
     private var disposed = false
+    private var discardCancellation = false
 
     fun start(network: DiscoveryState, username: String, password: String?,
               protocol: LoginProtocol, consent: Boolean, saveChoice: SaveChoice? = null): Boolean {
         if (disposed || token != null || network !is DiscoveryState.Ready) return false
         val invalid = LoginRequest.validateInput(network, network, username, password, protocol, consent)
         if (invalid != null) {
+            selectedNetwork = network
             publish(LoginAttemptState.Finished(if (invalid == PreparationError.INSECURE_HTTP_NOT_APPROVED)
                 GatewayLoginResult.INSECURE_HTTP_NOT_APPROVED else GatewayLoginResult.INVALID_INPUT))
             return false
@@ -38,6 +40,7 @@ internal class LoginAttemptController(
         if (saveChoice != null && (saveChoice.profile.gateway != network.gateway ||
                 (protocol.requiresConsent && !saveChoice.legacyAcknowledged))) return false
         val attempt = AtomicBoolean(false)
+        discardCancellation = false
         token = attempt
         selectedNetwork = network
         publish(LoginAttemptState.Running)
@@ -80,6 +83,18 @@ internal class LoginAttemptController(
         }
     }
 
+    /** Invalidate terminal results and suppress late cancellation messages on stop.
+     * Keep the worker slot until the cancelled attempt drains.
+     */
+    fun invalidate() {
+        if (disposed) return
+        selectedNetwork = null
+        if (token != null) {
+            discardCancellation = true
+            cancel()
+        } else publish(LoginAttemptState.Idle)
+    }
+
     fun dispose() {
         disposed = true
         token?.set(true)
@@ -91,7 +106,8 @@ internal class LoginAttemptController(
         if (disposed) return
         if (attempt.get()) {
             selectedNetwork = null
-            publish(LoginAttemptState.Cancelled)
+            publish(if (discardCancellation) LoginAttemptState.Idle else LoginAttemptState.Cancelled)
+            discardCancellation = false
         } else {
             onAccepted()
             publish(LoginAttemptState.Finished(result))
