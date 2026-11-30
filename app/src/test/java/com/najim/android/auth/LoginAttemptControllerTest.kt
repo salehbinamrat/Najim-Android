@@ -159,4 +159,45 @@ class LoginAttemptControllerTest {
         assertFalse(f.controller.start(wifi, "0012", null, LoginProtocol.HTTPS_PAP, false, choice(gateway = "10.0.0.99")))
         assertTrue(f.work.isEmpty())
     }
+
+    @Test fun preflightFailureBelongsToNetworkAndClearsOnChange() {
+        val f = Fixture()
+        assertFalse(f.start(LoginProtocol.HTTP_PAP))
+        assertEquals(LoginAttemptState.Finished(GatewayLoginResult.INSECURE_HTTP_NOT_APPROVED), f.states.last())
+        f.controller.networkChanged(wifi.copy(networkId = 9L))
+        assertEquals(LoginAttemptState.Idle, f.states.last())
+    }
+
+    @Test fun stopInvalidatesCompletedResultEvenOnSameWifi() {
+        val f = Fixture()
+        f.start()
+        f.finish()
+        f.controller.invalidate()
+        assertEquals(LoginAttemptState.Idle, f.states.last())
+        assertTrue(f.start())
+    }
+
+    @Test fun stopSuppressesLateErrorAndKeepsSlotUntilDrain() {
+        val f = Fixture()
+        f.loginResult = GatewayLoginResult.ROUTER_ACCOUNT_EXPIRED
+        f.start()
+        f.work.removeFirst().run()
+        f.controller.invalidate()
+        assertEquals(LoginAttemptState.Cancelling, f.states.last())
+        assertFalse(f.start())
+        f.callbacks.removeFirst().invoke()
+        assertEquals(LoginAttemptState.Idle, f.states.last())
+        assertTrue(f.start())
+    }
+
+    @Test fun stopCancelsQueuedWorkAndSuppressesSave() {
+        val f = Fixture()
+        f.controller.start(wifi, "0012", null, LoginProtocol.HTTPS_PAP, false, choice())
+        f.controller.invalidate()
+        f.finish()
+        assertEquals(0, f.calls)
+        assertTrue(f.saved.isEmpty())
+        assertEquals(LoginAttemptState.Idle, f.states.last())
+    }
+
 }

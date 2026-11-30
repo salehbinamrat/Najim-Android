@@ -19,7 +19,7 @@ import com.najim.android.auth.LoginSupportAction
 import com.najim.android.auth.LoginSupportReport
 
 @Composable
-internal fun LoginSupportNotice(result: GatewayLoginResult) {
+internal fun LoginSupportNotice(result: GatewayLoginResult, allowCopy: () -> Boolean) {
     val report = LoginSupportReport.from(result)
     if (report.action == LoginSupportAction.NO_ACTION) return
     val context = LocalContext.current
@@ -45,7 +45,7 @@ internal fun LoginSupportNotice(result: GatewayLoginResult) {
         Text(advice)
         Text(stringResource(R.string.login_support_note), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = {
-            context.getSystemService(ClipboardManager::class.java)
+            if (allowCopy()) context.getSystemService(ClipboardManager::class.java)
                 ?.setPrimaryClip(ClipData.newPlainText(title, report.copyText()))
         }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.login_support_copy))

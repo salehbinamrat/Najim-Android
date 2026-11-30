@@ -51,6 +51,8 @@ internal fun FoundationScreen(
     sessionState: SessionViewState,
     sessionForeground: Boolean, pollSession: (SessionViewState.Snapshot) -> Boolean,
     statusDiagnostics: List<com.najim.android.auth.GatewayDiagnostic>,
+    allowLoginDiagnosticCopy: (LoginAttemptState.Finished) -> Boolean,
+    allowStatusDiagnosticCopy: (SessionViewState.Snapshot, List<com.najim.android.auth.GatewayDiagnostic>) -> Boolean,
     refreshSession: (Boolean, Boolean) -> Boolean, clearSession: () -> Unit,
     logoutSession: (SessionViewState.Snapshot, Boolean) -> Boolean,
     galleryState: GalleryState, chooseImage: (ScanMode) -> Unit, confirmImage: () -> String?, cancelImage: () -> Unit,
@@ -115,7 +117,10 @@ internal fun FoundationScreen(
                 NajimSection.HOME -> {
                     HomeScreen(network, refreshNetwork, sessionState, !busy && !galleryActive,
                         refreshSession, clearSession, logoutSession, readSessionAloud, statusDiagnostics,
-                        foreground = sessionForeground, poll = { expected ->
+                        foreground = sessionForeground,
+                        allowDiagnosticCopy = { expected, reports ->
+                            section == NajimSection.HOME && allowStatusDiagnosticCopy(expected, reports)
+                        }, poll = { expected ->
                             if (section == NajimSection.HOME) pollSession(expected) else false
                         }, openLogin = { navigate(NajimSection.LOGIN) })
                 }
@@ -285,7 +290,9 @@ internal fun FoundationScreen(
                 StatusNotice(stringResource(message), Modifier.fillMaxWidth().padding(12.dp))
             }
             if (attempt is LoginAttemptState.Finished) {
-                LoginSupportNotice(attempt.result)
+                LoginSupportNotice(attempt.result, allowCopy = {
+                    section == NajimSection.LOGIN && allowLoginDiagnosticCopy(attempt)
+                })
             }
             ProfileNoticeText(profileState.notice)
                 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.najim.android.auth.AndroidGatewayTransport
 import com.najim.android.auth.LoginAttemptController
 import com.najim.android.auth.LoginAttemptState
+import com.najim.android.auth.DiagnosticActionScope
 import com.najim.android.auth.SessionRefreshController
 import com.najim.android.auth.SessionViewState
 import com.najim.android.network.DiscoveryState
@@ -90,7 +91,8 @@ class MainActivity : ComponentActivity() {
         val main = Handler(Looper.getMainLooper())
         val transport = AndroidGatewayTransport(applicationContext) { selected, report, cancelled ->
             main.post {
-                if (started && !isDestroyed && discoveryState.value == selected && !cancelled()) {
+                if (started && !isDestroyed && discoveryState.value == selected && !cancelled() &&
+                    sessionState.value == SessionViewState.Loading) {
                     statusDiagnostics.value = (statusDiagnostics.value + report).takeLast(2)
                 }
             }
@@ -149,8 +151,9 @@ class MainActivity : ComponentActivity() {
                     attemptHttpApproved = false
                 // Discovery may have changed while the old login worker was cancelling.
                 // Once it drains, read only the current network, never replay credentials.
-                if (next == LoginAttemptState.Cancelled && started && ::session.isInitialized)
-                    refreshInitialSession()
+                if ((next == LoginAttemptState.Cancelled ||
+                        (next == LoginAttemptState.Idle && previous == LoginAttemptState.Cancelling)) &&
+                    started && ::session.isInitialized) refreshInitialSession()
             },
             saveConfirmed = { profiles.save(it) }
         )
@@ -158,8 +161,7 @@ class MainActivity : ComponentActivity() {
             transport::refreshStatus, { next ->
                 val previous = sessionState.value
                 sessionState.value = next
-                if (next == SessionViewState.Loading || next == SessionViewState.Idle ||
-                    next == SessionViewState.Cancelling || next == SessionViewState.LoggingOut)
+                if (next !is SessionViewState.Snapshot)
                     statusDiagnostics.value = emptyList()
                 if (previous != next) {
                     pendingReadAloud = null
@@ -259,6 +261,15 @@ class MainActivity : ComponentActivity() {
                                 else session.refreshPeriodic(scope.network, expected)
                             },
                             statusDiagnostics = statusDiagnostics.value,
+                            allowLoginDiagnosticCopy = { expected ->
+                                DiagnosticActionScope.permits(scope, discoveryState.value, inputGeneration.value,
+                                    started && resumed, expected, attemptState.value)
+                            },
+                            allowStatusDiagnosticCopy = { expected, reports ->
+                                DiagnosticActionScope.permits(scope, discoveryState.value, inputGeneration.value,
+                                    started && resumed, expected, sessionState.value) &&
+                                    reports === statusDiagnostics.value
+                            },
                             refreshSession = { legacy, consent ->
                                 if (!resumed || !acceptsNetworkAction(scope) ||
                                     attemptState.value == LoginAttemptState.Running ||
@@ -284,7 +295,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }, confirmImage = gallery::confirm, cancelImage = gallery::cancel,
                             startLogin = { user, password, mode, consent, saveChoice ->
-                                if (!acceptsNetworkAction(scope) || session.busy || profiles.busy ||
+                                if (!resumed || !acceptsNetworkAction(scope) || session.busy || profiles.busy ||
                                     (saveChoice != null && !profiles.accepts(saveChoice.profile))) false
                                 else {
                                     session.invalidate()
@@ -407,7 +418,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         started = false
         attemptHttpApproved = false
-        attempts.cancel()
+        attempts.invalidate()
         profiles.clear()
         session.invalidate()
         gallery.stop()
