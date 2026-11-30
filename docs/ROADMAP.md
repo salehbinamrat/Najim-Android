@@ -177,3 +177,7 @@ Phase 17A verification correction: both jobs failed in 46185281854, two stale fa
 
 ## Phase 17B — explicit CHAP callback compatibility
 PR50 corrected head passed both jobs in 46357085604 and merged ce94a90386c942c917a71d005e4aec1065ffec1a. Fixed credential-free Najimspeed challenge GET, bounded byte decoding, one digest POST and independent account verification. Invalid/disabled challenge stops, no downgrade. Preserve empty vs explicit password choice, ASCII CHAP restriction, no speed/domain or extra permissions. Seven JVM tests. Field verification pending; next 17C authentication matrix and confirmation consistency.
+
+
+## Phase 17C — cross-contract authentication audit
+PR51 passed 46371289496 and merged 9e8c3d478e5fbbce96d0a5834282ebfa230a5905. Shared per-attempt POST guard and post-response verification policy; preserve protocol/consent and bounded confirmation, add eight cross-contract regression tests covering all three modes. No new permission/dependency or router change. Field acceptance pending. Next Phase 18: automatic session status and exact card metrics.

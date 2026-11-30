@@ -35,15 +35,15 @@ internal class AndroidGatewayTransport(context: Context,
         val current = { if (!cancelled() && resolve(selected) != null) selected else DiscoveryState.Unavailable }
         // Probe the known callback contract first, without credentials; fallback only
         // before a POST and only to the explicitly selected protocol.
-        val callback = NajmCallbackFlow(transport::readCallbackStatus, transport::submitCallback,
-            current, protocol, allowInsecureHttp, readChallenge = transport::readCallbackChallenge)
-        callback.login(selected, username, password)?.let { return it }
-        return GatewayLoginFlow(
-            read = transport::read,
-            submit = transport::submit,
-            current = { if (!cancelled() && resolve(selected) != null) selected else DiscoveryState.Unavailable },
+        return GatewayLoginCoordinator(
+            readCallback = transport::readCallbackStatus,
+            submitCallback = transport::submitCallback,
+            readChallenge = transport::readCallbackChallenge,
+            readTraditional = transport::read,
+            submitTraditional = transport::submit,
+            current = current,
             protocol = protocol,
-            allowInsecureHttp = allowInsecureHttp
+            consent = allowInsecureHttp
         ).login(selected, username, password)
     }
 

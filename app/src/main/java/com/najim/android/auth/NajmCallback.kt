@@ -167,9 +167,7 @@ internal class NajmCallbackFlow(
         }
         // Never POST again. An ambiguous 2xx/3xx response or lost reply may
         // follow a successful login. Independent matching status is still required.
-        val ambiguous = posted == ExchangeResult.TransportFailure ||
-            (posted is ExchangeResult.Received && posted.statusCode in 200..399)
-        if (!NajmCallback.acknowledged(posted) && !ambiguous) return GatewayLoginResult.SESSION_UNVERIFIED
+        if (!LoginPostPolicy.canVerify(posted)) return GatewayLoginResult.SESSION_UNVERIFIED
         val started = nowMillis()
         // Allow delayed RouterOS accounting and transient read failures, but never
         // retry the credential POST. The deadline is cooperative, not a socket timer.
