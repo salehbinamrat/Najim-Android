@@ -47,4 +47,45 @@ class VoucherCandidatesTest {
         assertEquals("Candidate(redacted)", VoucherCandidates.extract(listOf("123456")).toString())
     @Test fun invisibleControlNotSilentlyRemoved() = assertNull(candidate("123\u200B456"))
     @Test fun noCandidateForBlankInput() = assertEquals(ScanSuggestion.None, VoucherCandidates.extract(listOf("", " ")))
+
+    @Test fun additionalExplicitLabelsPreserveExactDigits() {
+        for (line in listOf("Card number: 000123", "Voucher no.: 000123",
+            "رقم البطاقة: ٠٠٠١٢٣", "رمز البطاقة：۰۰۰۱۲۳", "Card code: 000123"))
+            assertEquals(line, "000123", candidate(line))
+    }
+
+    @Test fun damagedExplicitLabelCannotBeIgnoredBesideBareNumber() {
+        for (damaged in listOf("PIN: 12 3456", "PIN: 00O123", "رقم الكرت: 12",
+            "Voucher code:", "Card number: 1234-5678", "رقم البطاقة: 00\u200B1234")) {
+            for (lines in listOf(listOf(damaged, "765432"), listOf("765432", damaged)))
+                assertEquals(damaged, ScanSuggestion.Ambiguous, VoucherCandidates.extract(lines))
+        }
+    }
+
+    @Test fun splitOrOversizedNumericLineCompetesRatherThanTruncating() {
+        for (damaged in listOf("12 3456", "1234-5678", "1234–5678", "1".repeat(33),
+            "123\u200B456", "123\uD834\uDD73456", "123\uFFFD456")) {
+            assertEquals(damaged, ScanSuggestion.Ambiguous,
+                VoucherCandidates.extract(listOf("765432", damaged)))
+        }
+    }
+
+    @Test fun edgeControlsNeverSilentlyTrimmed() {
+        for (line in listOf("\t000123", "000123\n", "PIN:\t000123", "000123\u0000")) {
+            assertNull(line, candidate(line))
+            assertEquals(ScanSuggestion.Ambiguous, VoucherCandidates.extract(listOf("765432", line)))
+        }
+        assertEquals("000123", candidate(" 000123\u00A0"))
+    }
+
+    @Test fun unrelatedLabelsAndShortNumbersDoNotOverrideValidCandidate() {
+        assertEquals("000123", candidate("رقم الكرت: ٠٠٠١٢٣", "Price: 5000", "Phone: 777123456",
+            "2026/11/27", "12", "Welcome", "Password: 123456"))
+    }
+
+    @Test fun damagedLinesAloneDoNotProduceCandidate() {
+        assertEquals(ScanSuggestion.None, VoucherCandidates.extract(listOf("PIN: 00O123", "1234-5678")))
+        assertEquals(ScanSuggestion.None, VoucherCandidates.extract(listOf("12", "34")))
+    }
+
 }

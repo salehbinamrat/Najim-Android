@@ -205,3 +205,7 @@ PR56 passed 46465203596 and merged 80a190b094473cc77313b2bb25244e708a390f50. Exh
 
 ## Phase 19C — error and diagnostic lifetime audit
 PR57 passed 46477747984 and merged 0e9e69d84e77d5c417c003b0dc8899024e0d7784. Clear stale outcomes on lifecycle/network invalidation, suppress late results, bind copy to exact rendered state and current network generation; status diagnostic publication gated by loading. Eight JVM tests. No new dependency/permission or router change. Field acceptance pending. Next Phase 20: camera/OCR compatibility and offline recognition.
+
+
+## Phase 20A — OCR candidate precision and engine comparison
+PR58 passed 46498401627 and merged 6fc8bf6003252b746f17cc59a17e1912875ec616. Compare existing bundled/unbundled ML Kit Latin OCR, bundled QR, ZXing and Tesseract Arabic models; retain pinned dependencies pending real benchmarks. Reject competing damaged numeric evidence, recognize additional whole card labels, preserve leading zeros, prevent silent control trimming, keep QR/manual entry and three-frame confirmation. Seven JVM tests. Arabic image recognition and performance remain unverified. Next 20B camera quality/resource lifecycle. No router changes.
