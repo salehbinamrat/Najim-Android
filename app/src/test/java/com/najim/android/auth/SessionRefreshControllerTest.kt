@@ -222,4 +222,85 @@ class SessionRefreshControllerTest {
         assertNull(SessionDisplay.total(metrics.copy(uploaded = DataAmount("overflow", Long.MAX_VALUE))))
         assertNull(SessionDisplay.total(metrics.copy(uploaded = DataAmount("negative", -1))))
     }
+
+    @Test fun periodicReadKeepsSuccessfulProtocolWithoutFallback() {
+        for (legacy in listOf(false, true)) {
+            val calls = mutableListOf<LoginProtocol>()
+            val states = mutableListOf<SessionViewState>()
+            val controller = SessionRefreshController(Executor { it.run() }, { it() },
+                { _, mode, consent, _ ->
+                    calls.add(mode)
+                    assertEquals(mode.requiresConsent, consent)
+                    if (calls.size == 1) SessionStatus.Active(PortalPage.AccountStatus("0012"), legacy)
+                    else SessionStatus.Unavailable
+                }, { states.add(it) })
+            assertTrue(controller.refresh(wifi, legacy, legacy))
+            val snapshot = states.last() as SessionViewState.Snapshot
+            assertTrue(controller.refreshPeriodic(wifi, snapshot))
+            val expected = if (legacy) LoginProtocol.HTTP_PAP else LoginProtocol.HTTPS_PAP
+            assertEquals(listOf(expected, expected), calls)
+            val unavailable = states.last() as SessionViewState.Snapshot
+            assertEquals(SessionStatus.Unavailable, unavailable.status)
+            assertFalse(controller.refreshPeriodic(wifi, unavailable))
+            assertFalse(controller.refreshPeriodic(wifi, snapshot))
+        }
+    }
+
+    @Test fun periodicReadRejectsStaleSnapshotAndDifferentNetwork() {
+        val f = Fixture()
+        assertTrue(f.controller.refreshAutomatic(wifi))
+        f.finish()
+        val snapshot = f.states.last() as SessionViewState.Snapshot
+        assertFalse(f.controller.refreshPeriodic(wifi.copy(networkId = 8L), snapshot))
+        val copy = SessionViewState.Snapshot(snapshot.status, snapshot.legacy)
+        assertFalse(f.controller.refreshPeriodic(wifi, copy))
+        assertTrue(f.controller.refreshPeriodic(wifi, snapshot))
+        assertFalse(f.controller.refreshPeriodic(wifi, snapshot))
+        f.finish()
+        assertEquals(2, f.calls)
+        assertFalse(f.controller.refreshPeriodic(wifi, snapshot))
+    }
+
+    @Test fun periodicReadCancelledOnNetworkChangeOrClear() {
+        for (changeNetwork in listOf(true, false)) {
+            val f = Fixture()
+            f.controller.refreshAutomatic(wifi)
+            f.finish()
+            val snapshot = f.states.last() as SessionViewState.Snapshot
+            assertTrue(f.controller.refreshPeriodic(wifi, snapshot))
+            if (changeNetwork) f.controller.networkChanged(wifi.copy(networkId = 8L))
+            else f.controller.invalidate()
+            f.finish()
+            assertEquals(1, f.calls)
+            assertEquals(SessionViewState.Idle, f.states.last())
+            assertFalse(f.controller.refreshPeriodic(wifi, snapshot))
+        }
+    }
+
+    @Test fun periodicReadDoesNotOverlapLogout() {
+        val f = Fixture()
+        f.controller.refresh(wifi, false, false)
+        f.finish()
+        val snapshot = f.states.last() as SessionViewState.Snapshot
+        assertTrue(f.controller.logout(wifi, snapshot, false))
+        assertFalse(f.controller.refreshPeriodic(wifi, snapshot))
+        f.finish()
+        assertEquals(1, f.calls)
+        assertEquals(1, f.logouts)
+    }
+
+    @Test fun periodicPolicyOnlyArmsForCoherentActiveSnapshots() {
+        assertEquals(60_000L, SessionPollPolicy.INTERVAL_MS)
+        for (legacy in listOf(true, false)) {
+            val active = SessionStatus.Active(PortalPage.AccountStatus("0012"), legacy)
+            assertTrue(SessionPollPolicy.eligible(SessionViewState.Snapshot(active, legacy)))
+            assertFalse(SessionPollPolicy.eligible(SessionViewState.Snapshot(active, !legacy)))
+        }
+        for (status in listOf(SessionStatus.Unknown, SessionStatus.Unavailable, SessionStatus.LoggedOut,
+            SessionStatus.NetworkChanged, SessionStatus.ConsentRequired))
+            assertFalse(SessionPollPolicy.eligible(SessionViewState.Snapshot(status, false)))
+        assertFalse(SessionPollPolicy.eligible(SessionViewState.Idle))
+        assertFalse(SessionPollPolicy.eligible(SessionViewState.Loading))
+        assertFalse(SessionPollPolicy.eligible(SessionViewState.LoggingOut))
+    }
 }

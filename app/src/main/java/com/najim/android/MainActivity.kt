@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.najim.android.auth.AndroidGatewayTransport
@@ -44,7 +46,7 @@ class MainActivity : ComponentActivity() {
         tonePlayer.stop()
         speechPlayer.speak(cue)
     }, tonePlayer::play)
-    private var resumed = false
+    private var resumed by mutableStateOf(false)
     private var started = false
     private var startingDiscovery = false
     private var attemptHttpApproved = false
@@ -248,6 +250,14 @@ class MainActivity : ComponentActivity() {
                                 else profiles.deleteCard(scope.network, profile, card)
                             },
                             sessionState = sessionState.value,
+                            sessionForeground = resumed,
+                            pollSession = { expected ->
+                                if (!resumed || !acceptsNetworkAction(scope) || profiles.busy ||
+                                    attemptState.value == LoginAttemptState.Running ||
+                                    attemptState.value == LoginAttemptState.Cancelling ||
+                                    galleryState.value != GalleryState.Idle) false
+                                else session.refreshPeriodic(scope.network, expected)
+                            },
                             statusDiagnostics = statusDiagnostics.value,
                             refreshSession = { legacy, consent ->
                                 if (attemptState.value == LoginAttemptState.Running ||
