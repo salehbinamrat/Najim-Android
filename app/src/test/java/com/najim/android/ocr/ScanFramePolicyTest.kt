@@ -22,4 +22,11 @@ class ScanFramePolicyTest {
         assertFalse(ScanFramePolicy.accepts(1280, 720, 45))
         assertFalse(ScanFramePolicy.accepts(1280, 720, 360))
     }
+
+    @Test fun longThinFrameCannotExceedSideLimit() {
+        assertTrue(ScanFramePolicy.accepts(2048, 512, 90))
+        assertFalse(ScanFramePolicy.accepts(4096, 128, 0))
+        assertFalse(ScanFramePolicy.accepts(128, 4096, 270))
+    }
+
 }

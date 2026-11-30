@@ -209,3 +209,7 @@ PR57 passed 46477747984 and merged 0e9e69d84e77d5c417c003b0dc8899024e0d7784. Cle
 
 ## Phase 20A — OCR candidate precision and engine comparison
 PR58 passed 46498401627 and merged 6fc8bf6003252b746f17cc59a17e1912875ec616. Compare existing bundled/unbundled ML Kit Latin OCR, bundled QR, ZXing and Tesseract Arabic models; retain pinned dependencies pending real benchmarks. Reject competing damaged numeric evidence, recognize additional whole card labels, preserve leading zeros, prevent silent control trimming, keep QR/manual entry and three-frame confirmation. Seven JVM tests. Arabic image recognition and performance remain unverified. Next 20B camera quality/resource lifecycle. No router changes.
+
+
+## Phase 20B — camera quality and bounded resources
+PR59 passed 46501693055 and merged d9af983a9d6ccce732b0e7fbda8c50063cae5d20. Camera-only cross-generation frame lease, side/pixel limits, bounded Y-plane extreme-lighting check before bitmap copy, Arabic advice and stability reset. Nine JVM tests; no dependency/permission/router changes. Provisional thresholds and physical inference/lifecycle/performance acceptance pending. Next 20C OCR lifecycle audit.

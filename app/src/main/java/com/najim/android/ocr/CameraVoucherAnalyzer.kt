@@ -1,6 +1,7 @@
 package com.najim.android.ocr
 
 import android.graphics.Bitmap
+import android.graphics.ImageFormat
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -28,12 +29,21 @@ internal class CameraVoucherAnalyzer(
             image.close()
             return
         }
+        val lease = cameraFrames.acquire()
+        if (lease == null) {
+            try { image.close() } finally { gate.finish() }
+            return
+        }
         var rotation = 0
+        var quality = FrameLighting.UNKNOWN
         val bitmap = try {
             rotation = image.imageInfo.rotationDegrees
             require(ScanFramePolicy.accepts(image.width, image.height, rotation))
-            // A stopped session need not allocate a bitmap.
-            if (gate.mayPublish()) image.toBitmap() else null
+            if (gate.mayPublish()) {
+                quality = lighting(image)
+                if (quality == FrameLighting.TOO_DARK || quality == FrameLighting.TOO_BRIGHT) null
+                else if (gate.mayPublish()) image.toBitmap() else null
+            } else null
         } catch (_: RuntimeException) {
             null
         } finally {
@@ -41,39 +51,62 @@ internal class CameraVoucherAnalyzer(
         }
         if (!gate.mayPublish()) {
             bitmap?.recycle()
-            gate.finish()
+            finish(lease)
             return
         }
-        if (!main.post { recognizeCopied(bitmap, rotation) }) {
+        if (!main.post { recognizeCopied(bitmap, rotation, quality, lease) }) {
             bitmap?.recycle()
-            gate.finish()
+            finish(lease)
         }
     }
 
-    private fun recognizeCopied(bitmap: Bitmap?, rotation: Int) {
+    private fun lighting(image: ImageProxy): FrameLighting = try {
+        if (image.format != ImageFormat.YUV_420_888) FrameLighting.UNKNOWN
+        else {
+            val plane = image.planes.firstOrNull()
+            if (plane == null) FrameLighting.UNKNOWN
+            else FrameLightingPolicy.evaluate(plane.buffer, image.width, image.height,
+                plane.rowStride, plane.pixelStride)
+        }
+    } catch (_: RuntimeException) {
+        FrameLighting.UNKNOWN
+    }
+
+    private fun recognizeCopied(bitmap: Bitmap?, rotation: Int, quality: FrameLighting,
+                                lease: FrameLeasePool.Lease) {
         if (!gate.mayPublish()) {
             bitmap?.recycle()
-            gate.finish()
+            finish(lease)
+            return
+        }
+        if (quality == FrameLighting.TOO_DARK || quality == FrameLighting.TOO_BRIGHT) {
+            bitmap?.recycle()
+            complete(RecognitionResult.Lighting(quality), lease)
             return
         }
         if (bitmap == null) {
-            complete(RecognitionResult.Failed)
+            complete(RecognitionResult.Failed, lease)
             return
         }
         val input = try {
             InputImage.fromBitmap(bitmap, rotation)
         } catch (_: RuntimeException) {
             bitmap.recycle()
-            complete(RecognitionResult.Failed)
+            complete(RecognitionResult.Failed, lease)
             return
         }
         recognizer.recognize(input) { result ->
             bitmap.recycle()
-            complete(result)
+            complete(result, lease)
         }
     }
 
-    private fun complete(result: RecognitionResult) {
+    private fun finish(lease: FrameLeasePool.Lease) {
+        cameraFrames.release(lease)
+        gate.finish()
+    }
+
+    private fun complete(result: RecognitionResult, lease: FrameLeasePool.Lease) {
         try {
             if (!gate.mayPublish()) return
             val stable = if (result is RecognitionResult.Read) {
@@ -87,7 +120,7 @@ internal class CameraVoucherAnalyzer(
             }
             publish(stable)
         } finally {
-            gate.finish()
+            finish(lease)
         }
     }
 
@@ -101,5 +134,6 @@ internal class CameraVoucherAnalyzer(
         // One process-owned serial camera callback executor. CameraX KEEP_ONLY_LATEST
         // controls frame backpressure; no application-owned frame queue.
         val frameWorker = Executors.newSingleThreadExecutor()
+        private val cameraFrames = FrameLeasePool()
     }
 }
