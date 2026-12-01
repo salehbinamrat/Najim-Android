@@ -60,47 +60,30 @@ internal fun FoundationScreen(
     galleryState: GalleryState, chooseImage: (ScanMode) -> Unit, confirmImage: (GalleryState.Candidate) -> String?, cancelImage: () -> Unit,
     startLogin: (String, String?, LoginProtocol, Boolean, SaveChoice?) -> Boolean, cancelLogin: () -> Unit
 ) {
-    // No rememberSaveable or persistent secrets. Reset consent when inputs, mode or network change.
+    // No rememberSaveable or persistent secrets. Replace form on network/profile catalog changes.
     var selectedProfile by remember(network, profileState.profiles) { mutableStateOf<NetworkProfile?>(null) }
-    var username by remember(network, selectedProfile) { mutableStateOf("") }
+    var form by remember(network, selectedProfile, profileState.profiles) { mutableStateOf(LoginFormState.empty()) }
     var scanMode by remember { mutableStateOf(ScanMode.OCR) }
-    var password by remember(network, selectedProfile) { mutableStateOf("") }
-    var usePassword by remember(network, selectedProfile) { mutableStateOf(false) }
-    var passwordVisible by remember(network, selectedProfile, usePassword) { mutableStateOf(false) }
-    var protocol by remember(network, selectedProfile) { mutableStateOf(LoginProtocol.HTTP_PAP) }
-    var consent by remember(network, username, password, protocol, usePassword) { mutableStateOf(false) }
-    var saveApproved by remember(network, selectedProfile, username, password, protocol, usePassword) { mutableStateOf(false) }
-    var legacySaveApproved by remember(network, selectedProfile, username, password, protocol, usePassword, saveApproved) { mutableStateOf(false) }
-    val loginBusy = attempt == LoginAttemptState.Running || attempt == LoginAttemptState.Cancelling
-    val sessionBusy = sessionState == SessionViewState.Loading || sessionState == SessionViewState.Cancelling || sessionState == SessionViewState.LoggingOut
     var voiceBusy by remember(network, selectedProfile) { mutableStateOf(false) }
-    val otherBusy = loginBusy || sessionBusy || profileState.busy
-    val busy = otherBusy || voiceBusy
-    val galleryActive = galleryState != GalleryState.Idle
+    val operations = ScreenOperationState(attempt, sessionState, profileState.busy, voiceBusy, galleryState)
+    val loginBusy = operations.loginBusy
+    val busy = operations.busy
+    val galleryActive = operations.galleryActive
     var section by remember { mutableStateOf(if (galleryActive) NajimSection.LOGIN else NajimSection.HOME) }
     LaunchedEffect(attempt) {
         if (section == NajimSection.LOGIN && attempt is LoginAttemptState.Finished &&
             attempt.result in setOf(GatewayLoginResult.MATCHING_SESSION, GatewayLoginResult.LEGACY_MATCHING_SESSION,
                 GatewayLoginResult.ALREADY_CONNECTED)) {
-            passwordVisible = false
+            form = LoginFormState.empty()
             section = NajimSection.HOME
         }
     }
-    val validation = VoucherInput.validate(username)
-    val validPassword = !usePassword || (password.isNotEmpty() &&
-        com.najim.android.auth.LoginRequest.validPassword(password, protocol))
+    val validation = form.validation
+    val validPassword = form.validPassword
     fun navigate(next: NajimSection) {
-        if (busy || galleryActive || next == section) return
+        if (!operations.canNavigate || next == section) return
         silenceAudio()
-        if (section == NajimSection.LOGIN) {
-            username = ""
-            password = ""
-            usePassword = false
-            protocol = LoginProtocol.HTTP_PAP
-            consent = false
-            saveApproved = false
-            legacySaveApproved = false
-        }
+        if (section == NajimSection.LOGIN) form = LoginFormState.empty()
         section = next
     }
     BackHandler(enabled = section != NajimSection.HOME && !busy && !galleryActive) {
@@ -129,31 +112,17 @@ internal fun FoundationScreen(
                 NajimSection.CARDS -> {
                     CardsScreen(network, profileState, selectedProfile, !busy && !galleryActive,
                         select = {
-                            if (selectedProfile !== it) {
-                                username = ""
-                                password = ""
-                                usePassword = false
-                                consent = false
-                            }
+                            if (selectedProfile !== it) form = LoginFormState.empty()
                             selectedProfile = it
                         }, refresh = refreshProfiles, create = createProfile, setRetention = setRetention,
                         load = loadCard, delete = deleteCard,
                         onLoaded = { record ->
-                            username = record.username
-                            password = record.password.orEmpty()
-                            usePassword = record.password != null
-                            protocol = record.protocol
-                            consent = false
-                            saveApproved = false
-                            legacySaveApproved = false
-                            section = NajimSection.LOGIN
+                            if (section == NajimSection.CARDS && selectedProfile?.id == record.profileId) {
+                                form = form.load(record)
+                                section = NajimSection.LOGIN
+                            }
                         }, onDeleting = {
-                            username = ""
-                            password = ""
-                            usePassword = false
-                            consent = false
-                            saveApproved = false
-                            legacySaveApproved = false
+                            form = LoginFormState.empty()
                         })
                 }
                 NajimSection.LOGIN -> {
@@ -169,27 +138,23 @@ internal fun FoundationScreen(
             }
             Text(stringResource(R.string.login_mode_title), style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup()) {
-                RadioChoice(stringResource(R.string.login_mode_username), !usePassword, !busy && !galleryActive) {
-                    usePassword = false
-                    password = ""
-                    passwordVisible = false
+                RadioChoice(stringResource(R.string.login_mode_username), !form.usePassword, operations.canEdit) {
+                    form = form.changeMode(false)
                 }
-                RadioChoice(stringResource(R.string.login_mode_password), usePassword, !busy && !galleryActive) {
-                    if (!usePassword) password = ""
-                    usePassword = true
-                    passwordVisible = false
+                RadioChoice(stringResource(R.string.login_mode_password), form.usePassword, operations.canEdit) {
+                    form = form.changeMode(true)
                 }
             }
             OutlinedTextField(
-                value = username,
-                onValueChange = { username = VoucherInput.normalize(it) },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+                value = form.username,
+                onValueChange = { form = form.changeUsername(it) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = operations.canEdit,
                 label = { Text(stringResource(R.string.voucher_label)) },
                 visualTransformation = VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
-                isError = username.isNotEmpty() && validation.error != null
+                isError = form.username.isNotEmpty() && validation.error != null
             )
-            if (username.isNotEmpty() && validation.error != null) {
+            if (form.username.isNotEmpty() && validation.error != null) {
                 Text(stringResource(when (validation.error) {
                     VoucherInput.Error.EMPTY -> R.string.error_empty
                     VoucherInput.Error.WHITESPACE -> R.string.error_whitespace
@@ -199,39 +164,29 @@ internal fun FoundationScreen(
                 }))
             }
             key(network, selectedProfile) {
-                VoiceInputPanel(lifecycleOwner, enabled = !otherBusy && !galleryActive,
+                VoiceInputPanel(lifecycleOwner, enabled = operations.canListen,
                     onListening = { voiceBusy = it }, beginCapture = beginVoiceCapture,
                     endCapture = endVoiceCapture,
                     onAccepted = { code ->
                         if (section == NajimSection.LOGIN && scanAccepted()) {
-                            username = code
-                            password = ""
-                            passwordVisible = false
-                            consent = false
-                            saveApproved = false
-                            legacySaveApproved = false
+                            form = form.acceptScan(code)
                         }
                     })
                 ScanPanel(lifecycleOwner, scanMode, { scanMode = it }, !busy, galleryState,
                     chooseImage, confirmImage, cancelImage, onCode = { code ->
                         if (section == NajimSection.LOGIN && scanAccepted()) {
-                            username = code
-                            password = ""
-                            passwordVisible = false
-                            consent = false
-                            saveApproved = false
-                            legacySaveApproved = false
+                            form = form.acceptScan(code)
                         }
                     })
             }
-            if (usePassword) {
-                OutlinedTextField(value = password, onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+            if (form.usePassword) {
+                OutlinedTextField(value = form.password, onValueChange = { form = form.changePassword(it) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = operations.canEdit,
                     label = { Text(stringResource(R.string.login_password)) },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    visualTransformation = if (form.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        TextButton(onClick = { passwordVisible = !passwordVisible }, enabled = !busy) {
-                            Text(stringResource(if (passwordVisible) R.string.password_hide else R.string.password_show))
+                        TextButton(onClick = { form = form.togglePassword() }, enabled = operations.canEdit) {
+                            Text(stringResource(if (form.passwordVisible) R.string.password_hide else R.string.password_show))
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -246,36 +201,33 @@ internal fun FoundationScreen(
                         LoginProtocol.HTTPS_PAP -> R.string.login_https
                         LoginProtocol.HTTP_PAP -> R.string.login_http_pap
                         LoginProtocol.HTTP_CHAP -> R.string.login_http_chap
-                    }), protocol == mode, !busy) { protocol = mode }
+                    }), form.protocol == mode, operations.canEdit) { form = form.changeProtocol(mode) }
                 }
             }
-            if (protocol.requiresConsent) {
-                Text(stringResource(if (protocol == LoginProtocol.HTTP_PAP) R.string.login_pap_warning
+            if (form.protocol.requiresConsent) {
+                Text(stringResource(if (form.protocol == LoginProtocol.HTTP_PAP) R.string.login_pap_warning
                     else R.string.login_chap_warning), color = MaterialTheme.colorScheme.error)
-                CheckChoice(stringResource(R.string.login_consent), consent, !busy) { consent = it }
+                CheckChoice(stringResource(R.string.login_consent), form.consent, operations.canEdit) { form = form.approveHttp(it) }
             }
             if (selectedProfile != null) {
-                CheckChoice(stringResource(R.string.profile_save_card), saveApproved,
-                    !busy && !galleryActive) { saveApproved = it }
-                if (saveApproved && protocol.requiresConsent) {
-                    CheckChoice(stringResource(R.string.profile_save_legacy), legacySaveApproved,
-                        !busy && !galleryActive) { legacySaveApproved = it }
+                CheckChoice(stringResource(R.string.profile_save_card), form.saveApproved,
+                    operations.canEdit) { form = form.approveSave(it, selectedProfile) }
+                if (form.saveApproved && form.protocol.requiresConsent) {
+                    CheckChoice(stringResource(R.string.profile_save_legacy), form.legacySaveApproved,
+                        operations.canEdit && form.consent) { form = form.approveLegacySave(it) }
                 }
             }
             Button(onClick = {
-                val choice = if (saveApproved) selectedProfile?.let { SaveChoice(it, legacySaveApproved) } else null
-                val approved = consent
-                passwordVisible = false
-                consent = false
-                saveApproved = false
-                legacySaveApproved = false
-                if (startLogin(username, if (usePassword) password else null, protocol, approved, choice)) {
-                    username = ""
-                    password = ""
+                if (operations.canEdit && section == NajimSection.LOGIN && network is DiscoveryState.Ready) {
+                    val request = form.submission(selectedProfile)
+                    if (request != null) {
+                        form = form.clearApprovals()
+                        if (startLogin(request.username, request.password, request.protocol,
+                                request.consent, request.saveChoice)) form = form.clearCredentials()
+                    }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !busy && !galleryActive && network is DiscoveryState.Ready &&
-                validation.error == null && validPassword && (!protocol.requiresConsent || consent) &&
-                (!saveApproved || (selectedProfile != null && (!protocol.requiresConsent || legacySaveApproved)))) {
+            }, modifier = Modifier.fillMaxWidth(), enabled = operations.canEdit && network is DiscoveryState.Ready &&
+                form.canSubmit(selectedProfile)) {
                 Text(stringResource(R.string.login_submit))
             }
             if (loginBusy) {

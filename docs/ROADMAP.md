@@ -245,3 +245,7 @@ PR66 passed 46592435261 and merged 4eb71ad9839fe2cc92e491c7a61c21b3612fd31c. Bin
 
 ## Phase 23A — isolate settings state and persistence
 PR67 exact head passed both jobs in 46643050153 and merged 2a73c675666d6ea496ef7e7c2e4ee55005e74ed4. Extract preference I/O and owner-thread state transitions into SettingsStore/SettingsController and immutable credential-free SettingsState. MainActivity retains lifecycle/audio wiring and delegates settings commands. Existing preference file/keys/defaults and visual screen contract remain unchanged. Handle executor rejection without stuck saving/loading, suppress disposed-owner publication, retain fail-silent feedback and explicit speech opt-in. Seven JVM tests. This is a first state-holder extraction, not a full AndroidX ViewModel migration. Next 23B: consolidate screen state and actions with UDF, preserving credential lifetime. No new dependencies/permissions/router changes. UI and physical tests pending.
+
+
+## Phase 23B — explicit login form state and operation policy
+PR68 passed 46644875932 and merged ad85e22c9dc7a806a66035daeee4a7e47cc8f8ce. Replace independent Compose credential/approval variables with transient immutable form state and explicit transitions, consolidate shared busy policy, preserve controller guards. Nine JVM tests. No persisted credentials, new dependencies, permission or router changes. Android UI/lifecycle acceptance pending. Next 23C Arabic adaptive UI.
