@@ -6,10 +6,18 @@ import com.najim.android.auth.LoginRequest
 import com.najim.android.domain.VoucherInput
 import com.najim.android.network.DiscoveryState
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Created only from the same explicitly approved attempt and its matching session result. */
 internal class ConfirmedVoucherSave private constructor(val record: VaultRecord, val profileName: String,
                                                         val retention: RetentionMode) {
+    private val consumed = AtomicBoolean(false)
+
+    /** Each approved login authorizes at most one storage attempt, even on failure. */
+    internal fun consume(): Boolean = consumed.compareAndSet(false, true)
+
+    internal fun revoke() { consumed.set(true) }
+
     override fun toString() = "ConfirmedVoucherSave(redacted)"
 
     companion object {

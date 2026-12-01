@@ -210,4 +210,31 @@ class ProfileControllerTest {
         f.finish()
         assertTrue(f.state.ready)
     }
+
+    @Test fun cancelledQueuedSaveCannotBeReplayedAfterReload() {
+        val f = savedFixture()
+        val profile = f.state.profiles.single()
+        val save = requireNotNull(ConfirmedVoucherSave.authorize(profile, wifi, wifi, "9999", null,
+            LoginProtocol.HTTPS_PAP, GatewayLoginResult.MATCHING_SESSION, true))
+        assertTrue(f.controller.save(save))
+        f.controller.reload()
+        f.finish()
+        f.finish()
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
+        assertEquals(1, f.state.cards.size)
+    }
+
+    @Test fun duplicateQueuedDeliveryDoesNotCancelOriginalSave() {
+        val f = savedFixture()
+        val profile = f.state.profiles.single()
+        val save = requireNotNull(ConfirmedVoucherSave.authorize(profile, wifi, wifi, "9999", null,
+            LoginProtocol.HTTPS_PAP, GatewayLoginResult.MATCHING_SESSION, true))
+        assertTrue(f.controller.save(save))
+        assertFalse(f.controller.save(save))
+        f.finish()
+        assertEquals(ProfileNotice.SAVED, f.state.notice)
+        assertEquals(2, f.state.cards.size)
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
+    }
+
 }

@@ -45,3 +45,7 @@ Test mic capture versus asynchronous login/logout cues and explicit metric read,
 
 ## Phase 22A — vault continuity acceptance (pending)
 On dedicated devices use synthetic credentials only. Verify existing canonical v1/v2/v3 vaults, missing or invalidated AndroidKeyStore key, interrupted AtomicFile replacement, ciphertext modification, same gateway different explicit UUIDs, and no automatic reset or new key over existing ciphertext. Record exact artifact SHA, observed result, and storage operation latency for 1, 5, 100 records. JVM fault injection is not device proof; no recovery promise for lost keys or forensic deletion. All field results pending.
+
+
+## Phase 22B — retention acceptance (pending)
+With synthetic vouchers test five cards per selected profile, manual full rejection, explicitly enabled oldest replacement, same username refresh across protocols, reopening process with correct saved order, same gateway distinct profiles, failure before write, queued cancellation and late completion. Verify no replay of prior approval after deletion, failed write or newer credentials; require new approved matching login before saving again. Verify no unexpected eviction from another profile. Android device and native storage evidence pending.

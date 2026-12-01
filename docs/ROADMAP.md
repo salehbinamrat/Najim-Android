@@ -233,3 +233,7 @@ PR63 exact head passed both jobs in 46536385352 and merged fd68afa1c21c005bfcc5c
 
 ## Phase 22A — authenticated vault mutation and format validation
 PR64 passed 46543122489 and merged 52a57ebb079226b89c7ab77dcda15ce63398e272. Recheck prior ciphertext before commit, reauthenticate with current key without key regeneration, reject orphan ID gateway reassignment, enforce canonical UUID and boolean encoding for all supported document versions. Six JVM tests. Existing canonical encrypted data remains readable; no format migration, new permission/dependency or router change. Actual Keystore/AtomicFile and performance tests pending. Next 22B retention and confirmed-save policy.
+
+
+## Phase 22B — confirmed save replay and retention audit
+PR65 passed 46590174751 and merged 68e591cfab7bc16f7509c20a6768c33630c6a332. Consume confirmed-save approval once, revoke queued cancellations and rejected submissions, reject unrelated ID collision, avoid no-op mode writes. Preserve five-per-profile retention and exact order across reopen with eight JVM regression tests. No schema/permission/dependency/router change. Device persistence and interrupted-write tests pending. Next 22C storage/delete audit.
