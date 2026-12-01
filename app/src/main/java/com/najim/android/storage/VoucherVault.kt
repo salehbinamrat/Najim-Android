@@ -1,6 +1,7 @@
 package com.najim.android.storage
 
 import java.util.UUID
+import java.io.IOException
 import javax.crypto.SecretKey
 
 /** Backend must provide atomic replacement. All access is serialized by the vault owner. */
@@ -34,23 +35,48 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
 
     fun catalog(): VaultResult<VaultCatalog> = synchronized(lock) {
         guarded {
-            val document = load()
+            val loaded = loadSnapshot()
+            val document = loaded.document
+            val revision = loaded.envelope?.let(VaultRevision::from)
             val ids = document.profiles.map { it.id }.toSet()
             VaultResult.Ok(VaultCatalog(document.profiles,
-                document.records.filter { it.profileId in ids }.map(SavedVoucher::from), document.records.size))
+                document.records.filter { it.profileId in ids }.map { SavedVoucher.from(it, revision) },
+                document.records.size))
         }
     }
 
     /** Read only the explicitly requested record, checking its persisted profile. */
-    fun readSelected(profile: NetworkProfile, id: UUID): VaultResult<VaultRecord?> = synchronized(lock) {
+    fun readSelected(profile: NetworkProfile, card: SavedVoucher): VaultResult<VaultRecord?> = synchronized(lock) {
         guarded {
-            val document = load()
-            val stored = document.profiles.singleOrNull { it.id == profile.id }
-            if (stored == null || stored.name != profile.name || stored.gateway != profile.gateway)
-                return@guarded VaultResult.Unavailable
-            VaultResult.Ok(document.records.singleOrNull {
-                it.id == id && it.profileId == profile.id && it.gateway == profile.gateway
+            val loaded = loadSnapshot()
+            if (!matchesSelection(loaded, profile, card)) return@guarded VaultResult.Unavailable
+            VaultResult.Ok(loaded.document.records.singleOrNull {
+                it.id == card.id && it.profileId == profile.id && it.gateway == profile.gateway
             })
+        }
+    }
+
+    private fun matchesSelection(loaded: LoadedVault, profile: NetworkProfile, card: SavedVoucher): Boolean {
+        if (card.profileId != profile.id || card.revision?.matches(loaded.envelope) != true) return false
+        val stored = loaded.document.profiles.singleOrNull { it.id == profile.id } ?: return false
+        return stored.name == profile.name && stored.gateway == profile.gateway &&
+            stored.retention == profile.retention
+    }
+
+    /** UI deletion is bound to the exact authenticated catalog the user reviewed. */
+    fun removeSelected(profile: NetworkProfile, card: SavedVoucher): VaultResult<Boolean> = synchronized(lock) {
+        guarded {
+            val loaded = loadSnapshot()
+            if (!matchesSelection(loaded, profile, card)) return@guarded VaultResult.Unavailable
+            val old = loaded.document
+            val next = old.records.filterNot {
+                it.id == card.id && it.profileId == profile.id && it.gateway == profile.gateway
+            }
+            if (next.size == old.records.size) VaultResult.Ok(false)
+            else {
+                persist(VaultDocument(next, old.profiles), loaded)
+                VaultResult.Ok(true)
+            }
         }
     }
 
@@ -154,7 +180,7 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
     private fun load(): VaultDocument = loadSnapshot().document
 
     private fun loadSnapshot(): LoadedVault {
-        val envelope = backend.read() ?: return LoadedVault(VaultDocument(), null)
+        val envelope = backend.read()?.copyOf() ?: return LoadedVault(VaultDocument(), null)
         // Never generate a replacement key over existing ciphertext.
         val key = keys.existing() ?: error("Vault key unavailable")
         val plain = VaultCipher.open(key, envelope)
@@ -178,8 +204,14 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
             current
         }
         val plain = VaultCodec.encodeDocument(document)
-        try { backend.replace(VaultCipher.seal(key, plain)) }
-        finally { plain.fill(0) }
+        try {
+            val expected = VaultCipher.seal(key, plain)
+            backend.replace(expected.copyOf())
+            // Enforce read-back verification for every backend, not just Android.
+            // A failed verification is indeterminate, never a reason to restore old bytes.
+            val committed = backend.read() ?: throw IOException("Vault write unavailable")
+            if (!committed.contentEquals(expected)) throw IOException("Vault write not verified")
+        } finally { plain.fill(0) }
     }
 
     private inline fun <T> guarded(block: () -> VaultResult<T>): VaultResult<T> =

@@ -237,3 +237,7 @@ PR64 passed 46543122489 and merged 52a57ebb079226b89c7ab77dcda15ce63398e272. Rec
 
 ## Phase 22B — confirmed save replay and retention audit
 PR65 passed 46590174751 and merged 68e591cfab7bc16f7509c20a6768c33630c6a332. Consume confirmed-save approval once, revoke queued cancellations and rejected submissions, reject unrelated ID collision, avoid no-op mode writes. Preserve five-per-profile retention and exact order across reopen with eight JVM regression tests. No schema/permission/dependency/router change. Device persistence and interrupted-write tests pending. Next 22C storage/delete audit.
+
+
+## Phase 22C — verified storage commit and selection audit
+PR66 passed 46592435261 and merged 4eb71ad9839fe2cc92e491c7a61c21b3612fd31c. Bind saved card operations to authenticated ciphertext revision, verify committed bytes for every backend, distinguish uncertain write without automatic rollback, seven JVM regression tests. Existing schema and retention unchanged, no dependency/permission/router changes. Physical Android storage interruption and recovery gates pending. Next Phase 23 gradual architecture and UI improvements.

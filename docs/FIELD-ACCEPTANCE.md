@@ -49,3 +49,7 @@ On dedicated devices use synthetic credentials only. Verify existing canonical v
 
 ## Phase 22B — retention acceptance (pending)
 With synthetic vouchers test five cards per selected profile, manual full rejection, explicitly enabled oldest replacement, same username refresh across protocols, reopening process with correct saved order, same gateway distinct profiles, failure before write, queued cancellation and late completion. Verify no replay of prior approval after deletion, failed write or newer credentials; require new approved matching login before saving again. Verify no unexpected eviction from another profile. Android device and native storage evidence pending.
+
+
+## Phase 22C — storage interruption and selection acceptance (pending)
+On authorized isolated test devices, verify stale selection after intervening save/delete/mode change, refresh and reselect, delete only selected local voucher, and other profiles remain intact. Interrupt writes before and after commit and restart; compare recovered authenticated catalog, distinguish unconfirmed outcome from confirmed deletion, never auto-restore old bytes. Exercise missing key, corrupt file and legacy AtomicFile backup recovery without overwriting unreadable data. Record exact artifact and test evidence. No actual device interruption or forensic-erasure result claimed.
