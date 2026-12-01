@@ -228,7 +228,7 @@
     <string name="settings_speech_info">يستخدم صوتا عربيا محليا إذا كان مثبتا ومتاحا. لا يتم تنزيل أصوات تلقائيا أو نطق بيانات الكرت. عند تعذر النطق تستخدم النغمات.</string>
     <string name="settings_speech_unavailable">الصوت العربي المحلي غير جاهز أو غير متاح حاليا. ستستخدم النغمات بدلا منه.</string>
     <string name="settings_speech_failed">تعذر حفظ أو قراءة إعداد النطق. تم تعطيل النطق احترازيا.</string>
-    <string name="speech_login_confirmed">تم التحقق من الجلسة.</string>
+    <string name="speech_login_confirmed">أظهرت البوابة الآمنة جلسة مطابقة. لم يتم اختبار الإنترنت.</string>
     <string name="speech_login_caution">راجع نتيجة تسجيل الدخول على الشاشة.</string>
     <string name="speech_login_failed">تعذر تسجيل الدخول. راجع الرسالة على الشاشة.</string>
     <string name="speech_logout_confirmed">تم التحقق من انتهاء الجلسة.</string>
@@ -254,4 +254,18 @@
     <string name="scan_too_dark">الإضاءة ضعيفة جدا. وجه الكرت نحو مصدر ضوء مناسب.</string>
     <string name="scan_too_bright">الإضاءة شديدة جدا. خفف انعكاس الضوء على الكرت.</string>
     <string name="gallery_busy">ما زالت معالجة صورة سابقة جارية. أغلق الكاميرا إن كانت مفتوحة وحاول اختيار الصورة مجددا بعد انتهاء المعالجة.</string>
+    <string name="speech_login_legacy">أظهرت البوابة جلسة مطابقة عبر اتصال غير مشفر. راجع حالة الاتصال.</string>
+    <string name="speech_login_existing">توجد جلسة ظاهرة بالفعل. لم يتم إرسال كرت جديد.</string>
+    <string name="speech_login_unverified">تحقق من حالة الجلسة قبل إعادة إرسال الكرت.</string>
+    <string name="speech_login_input">راجع رقم الكرت وبيانات الدخول على الشاشة.</string>
+    <string name="speech_login_data_limit">أبلغت البوابة عن بلوغ حد البيانات.</string>
+    <string name="speech_login_time_limit">أبلغت البوابة عن بلوغ حد وقت الاستخدام.</string>
+    <string name="speech_login_expired">أبلغت البوابة عن انتهاء صلاحية الكرت.</string>
+    <string name="speech_login_radius">خادم المصادقة لم يستجب. لا يعني ذلك انتهاء الكرت.</string>
+    <string name="speech_login_network">تعذر الاتصال أو التحقق من الشبكة. راجع حالة الاتصال.</string>
+    <string name="speech_login_session_limit">أبلغت البوابة عن مشكلة في الجلسات النشطة. راجع الشاشة.</string>
+    <string name="speech_login_profile">أبلغت البوابة عن عدم وجود باقة صالحة. راجع مسؤول الشبكة.</string>
+    <string name="speech_logout_legacy">تشير القراءة غير المشفرة إلى انتهاء الجلسة. راجع حالة الاتصال.</string>
+    <string name="speech_logout_already_out">كانت الجلسة غير متصلة قبل إرسال طلب الخروج.</string>
+    <string name="speech_logout_still_active">ما زالت الجلسة ظاهرة على أنها نشطة. راجع حالة الاتصال.</string>
 </resources>
