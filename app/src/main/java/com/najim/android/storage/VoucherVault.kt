@@ -77,6 +77,7 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
                 ?: return@guarded VaultResult.Unavailable
             if (stored.name != profile.name || stored.gateway != profile.gateway ||
                 stored.retention != profile.retention) return@guarded VaultResult.Unavailable
+            if (stored.retention == mode) return@guarded VaultResult.Ok(Unit)
             val updated = NetworkProfile(stored.id, stored.name, stored.gateway, mode)
             persist(VaultDocument(old.records, old.profiles.map { if (it.id == stored.id) updated else it }), loaded)
             VaultResult.Ok(Unit)
@@ -85,6 +86,7 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
 
     fun saveConfirmed(save: ConfirmedVoucherSave): VaultResult<Unit> = synchronized(lock) {
         guarded {
+            if (!save.consume()) return@guarded VaultResult.Unavailable
             val loaded = loadSnapshot()
             val old = loaded.document
             val profile = old.profiles.singleOrNull { it.id == save.record.profileId }
@@ -99,6 +101,9 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
             // Do not silently choose or delete one of those credentials.
             if (duplicates.size > 1) return@guarded VaultResult.Unavailable
             val duplicate = duplicates.singleOrNull()
+            // A new authorization must not overwrite an unrelated record on ID collision.
+            if (old.records.any { it.id == save.record.id && it.id != duplicate?.id })
+                return@guarded VaultResult.Unavailable
             val record = if (duplicate == null) save.record else VaultRecord(duplicate.id, profile.id,
                 profile.gateway, save.record.protocol, save.record.username, save.record.password)
             putIn(loaded, record, profile.retention)

@@ -30,6 +30,7 @@ internal class ProfileController(
     private var token: AtomicBoolean? = null
     private var disposed = false
     private var refreshPending = false
+    private var pendingSave: ConfirmedVoucherSave? = null
     val busy: Boolean get() = token != null
 
     fun accepts(profile: NetworkProfile): Boolean =
@@ -58,14 +59,25 @@ internal class ProfileController(
     }
 
     fun save(save: ConfirmedVoucherSave): Boolean {
+        // Repeated delivery while this same operation is queued must not revoke it.
+        if (pendingSave === save) return false
         if (disposed || busy || !state.ready || state.profiles.none {
                 it.id == save.record.profileId && it.gateway == save.record.gateway && it.name == save.profileName &&
                     it.retention == save.retention
-            }) return false
-        return launch {
+            }) {
+            save.revoke()
+            return false
+        }
+        pendingSave = save
+        val accepted = launch {
             val result = vault.saveConfirmed(save)
             readCatalog(notice(result, ProfileNotice.SAVED))
         }
+        if (!accepted) {
+            pendingSave = null
+            save.revoke()
+        }
+        return accepted
     }
 
     fun setRetention(network: DiscoveryState, profile: NetworkProfile, mode: RetentionMode): Boolean {
@@ -134,6 +146,7 @@ internal class ProfileController(
                     catch (_: RuntimeException) { ProfileState(notice = ProfileNotice.UNAVAILABLE) }
                 dispatch {
                     if (token === operation) {
+                        pendingSave = null
                         token = null
                         if (!disposed) {
                             if (!operation.get() && next != null) {
@@ -160,6 +173,8 @@ internal class ProfileController(
     fun clear() {
         refreshPending = false
         token?.set(true)
+        pendingSave?.revoke()
+        pendingSave = null
         // Retain worker ownership until completion; a later reload is coalesced.
         if (!disposed) set(ProfileState(busy = busy))
     }

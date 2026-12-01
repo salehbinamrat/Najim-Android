@@ -490,4 +490,92 @@ class VoucherVaultTest {
             }
         }
     }
+
+    @Test fun replayCannotResurrectDeletedVoucherOrEvictAnotherCard() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1", RetentionMode.AUTO_OLDEST)
+        assertTrue(f.vault.createProfile(p) is VaultResult.Ok)
+        val old = confirmed(p, "0012")
+        assertTrue(f.vault.saveConfirmed(old) is VaultResult.Ok)
+        assertTrue((f.vault.remove(profile, f.list().single().id) as VaultResult.Ok).value)
+        repeat(5) { assertTrue(f.vault.saveConfirmed(confirmed(p, "100" + it)) is VaultResult.Ok) }
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(old))
+        assertArrayEquals(before, f.backend.bytes)
+        assertEquals(List(5) { "100" + it }, f.list().map { it.username })
+    }
+
+    @Test fun oldAuthorizationCannotRestoreEarlierProtocolOrChangeRecency() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1", RetentionMode.AUTO_OLDEST)
+        f.vault.createProfile(p)
+        val old = confirmed(p, "0012")
+        assertTrue(f.vault.saveConfirmed(old) is VaultResult.Ok)
+        assertTrue(f.vault.saveConfirmed(confirmed(p, "0012", LoginProtocol.HTTP_CHAP)) is VaultResult.Ok)
+        assertTrue(f.vault.saveConfirmed(confirmed(p, "0013")) is VaultResult.Ok)
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(old))
+        assertArrayEquals(before, f.backend.bytes)
+        assertEquals(listOf("0012", "0013"), f.list().map { it.username })
+        assertEquals(LoginProtocol.HTTP_CHAP, f.list().first().protocol)
+    }
+
+    @Test fun failedWriteConsumesAuthorizationWithoutEviction() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1", RetentionMode.AUTO_OLDEST)
+        f.vault.createProfile(p)
+        repeat(5) { assertTrue(f.vault.saveConfirmed(confirmed(p, "100" + it)) is VaultResult.Ok) }
+        val save = confirmed(p, "9999")
+        val before = f.backend.bytes!!.copyOf()
+        f.backend.fail = true
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
+        f.backend.fail = false
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
+        assertArrayEquals(before, f.backend.bytes)
+        assertTrue(f.vault.saveConfirmed(confirmed(p, "9999")) is VaultResult.Ok)
+        assertEquals(listOf("1001", "1002", "1003", "1004", "9999"), f.list().map { it.username })
+    }
+
+    @Test fun fullManualSaveDoesNotBecomeDeferredAutomaticEviction() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        f.vault.createProfile(p)
+        repeat(5) { assertTrue(f.vault.saveConfirmed(confirmed(p, "100" + it)) is VaultResult.Ok) }
+        val save = confirmed(p, "9999")
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Full, f.vault.saveConfirmed(save))
+        assertArrayEquals(before, f.backend.bytes)
+        assertTrue((f.vault.remove(profile, f.list().first().id) as VaultResult.Ok).value)
+        assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
+        assertEquals(4, f.list().size)
+    }
+
+    @Test fun unchangedRetentionDoesNotRewriteEncryptedVault() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.saveConfirmed(confirmed(p, "0012"))
+        val before = f.backend.bytes!!.copyOf()
+        f.backend.fail = true
+        assertTrue(f.vault.setRetention(p, RetentionMode.MANUAL) is VaultResult.Ok)
+        assertArrayEquals(before, f.backend.bytes)
+    }
+
+    @Test fun restartPreservesPerProfileOrderAndEvictsOnlyOldest() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1", RetentionMode.AUTO_OLDEST)
+        val q = NetworkProfile(other, "Two", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.createProfile(q)
+        repeat(5) {
+            assertTrue(f.vault.saveConfirmed(confirmed(p, "100" + it)) is VaultResult.Ok)
+            assertTrue(f.vault.saveConfirmed(confirmed(q, "200" + it)) is VaultResult.Ok)
+        }
+        assertTrue(f.vault.saveConfirmed(confirmed(p, "1000")) is VaultResult.Ok)
+        val reopened = VoucherVault(f.backend, f.keys)
+        assertTrue(reopened.saveConfirmed(confirmed(p, "9999")) is VaultResult.Ok)
+        assertEquals(listOf("1002", "1003", "1004", "1000", "9999"), f.list().map { it.username })
+        assertEquals(List(5) { "200" + it }, f.list(other).map { it.username })
+    }
+
 }
