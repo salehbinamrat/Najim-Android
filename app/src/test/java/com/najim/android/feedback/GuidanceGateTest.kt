@@ -89,4 +89,73 @@ class GuidanceGateTest {
         assertEquals(SpeechCue.LOGOUT_STILL_ACTIVE, SpeechPolicy.session(SessionViewState.LogoutFinished(LogoutResult.STILL_ACTIVE)))
     }
 
+
+    @Test fun microphoneLeaseSuppressesSpeechToneAndExplicitOutputWithoutReplay() {
+        val played = mutableListOf<FeedbackCue>()
+        val spoken = mutableListOf<SpeechCue>()
+        val gate = GuidanceGate({ spoken.add(it); false }, { played.add(it) })
+        gate.configure(true, true)
+        gate.foreground(true)
+        val capture = requireNotNull(gate.beginCapture { })
+        assertFalse(gate.mayOutput())
+        assertNull(gate.beginCapture { })
+        gate.emit(SpeechCue.LOGIN_CONFIRMED)
+        assertTrue(played.isEmpty())
+        assertTrue(spoken.isEmpty())
+        gate.endCapture(capture)
+        assertTrue(gate.mayOutput())
+        assertTrue(spoken.isEmpty())
+        gate.emit(SpeechCue.SCAN_ACCEPTED)
+        assertEquals(listOf(SpeechCue.SCAN_ACCEPTED), spoken)
+        assertEquals(listOf(FeedbackCue.SCAN_ACCEPTED), played)
+    }
+
+    @Test fun staleReleaseCannotUnmuteNewMicrophoneOwner() {
+        val gate = GuidanceGate({ error("unexpected speech") }, { error("unexpected tone") })
+        gate.foreground(true)
+        val old = requireNotNull(gate.beginCapture { })
+        gate.endCapture(old)
+        val current = requireNotNull(gate.beginCapture { })
+        gate.endCapture(old)
+        assertFalse(gate.mayOutput())
+        gate.endCapture(current)
+        assertTrue(gate.mayOutput())
+    }
+
+    @Test fun cancellationKeepsLeaseUntilMatchingOwnerReleases() {
+        var cancelled = 0
+        val gate = GuidanceGate({ false }, { })
+        gate.foreground(true)
+        val lease = requireNotNull(gate.beginCapture { cancelled++ })
+        gate.cancelCapture()
+        assertEquals(1, cancelled)
+        assertFalse(gate.mayOutput())
+        assertNull(gate.beginCapture { })
+        gate.endCapture(lease)
+        assertTrue(gate.mayOutput())
+    }
+
+    @Test fun backgroundCannotAcquireOrResumeOutputUntilDrain() {
+        val gate = GuidanceGate({ false }, { })
+        assertNull(gate.beginCapture { })
+        gate.foreground(true)
+        val lease = requireNotNull(gate.beginCapture { })
+        gate.foreground(false)
+        assertFalse(gate.mayOutput())
+        gate.foreground(true)
+        assertFalse(gate.mayOutput())
+        gate.endCapture(lease)
+        assertTrue(gate.mayOutput())
+    }
+
+    @Test fun explicitOutputGateDoesNotRequireAutomaticFeedbackOptIn() {
+        val gate = GuidanceGate({ error("automatic speech disabled") }, { error("automatic tone disabled") })
+        gate.foreground(true)
+        assertTrue(gate.mayOutput())
+        val lease = requireNotNull(gate.beginCapture { })
+        assertFalse(gate.mayOutput())
+        gate.endCapture(lease)
+        gate.emit(SpeechCue.LOGIN_CONFIRMED)
+        assertTrue(gate.mayOutput())
+    }
 }

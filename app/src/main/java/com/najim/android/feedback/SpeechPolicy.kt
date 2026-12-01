@@ -76,6 +76,22 @@ internal class GuidanceGate(
     private var foreground = false
     private var enabled = false
     private var speech = false
+
+    /** Owner-thread lease. Cancellation requests teardown; only the matching
+     * owner releases the lease after cancel/destroy. No queued audio.
+     */
+    class Capture internal constructor(internal val cancel: () -> Unit)
+    private var capture: Capture? = null
+    fun beginCapture(cancel: () -> Unit): Capture? {
+        if (!foreground || capture != null) return null
+        return Capture(cancel).also { capture = it }
+    }
+    fun endCapture(expected: Capture) {
+        if (capture === expected) capture = null
+    }
+    fun cancelCapture() { capture?.cancel?.invoke() }
+    fun mayOutput(): Boolean = foreground && capture == null
+
     fun configure(enabled: Boolean, speech: Boolean) {
         this.enabled = enabled
         this.speech = speech
@@ -83,7 +99,7 @@ internal class GuidanceGate(
     fun foreground(value: Boolean) { foreground = value }
 
     fun emit(cue: SpeechCue?) {
-        if (!foreground || !enabled || cue == null) return
+        if (!mayOutput() || !enabled || cue == null) return
         if (!speech || !speak(cue)) tone(SpeechPolicy.tone(cue))
     }
 }

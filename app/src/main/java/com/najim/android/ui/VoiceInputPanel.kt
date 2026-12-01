@@ -18,6 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.najim.android.feedback.GuidanceGate
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -29,14 +32,20 @@ import com.najim.android.domain.SpokenReview
  */
 @Composable
 internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
-                            onListening: (Boolean) -> Unit, silenceAudio: () -> Unit,
+                            onListening: (Boolean) -> Unit,
+                            beginCapture: (() -> Unit) -> GuidanceGate.Capture?,
+                            endCapture: (GuidanceGate.Capture) -> Unit,
                             onAccepted: (String) -> Unit) {
     val context = LocalContext.current
     val currentListening by rememberUpdatedState(onListening)
     val currentAccepted by rememberUpdatedState(onAccepted)
     val currentEnabled by rememberUpdatedState(enabled)
+    val currentBeginCapture by rememberUpdatedState(beginCapture)
+    val currentEndCapture by rememberUpdatedState(endCapture)
+    var ownerActive by remember { mutableStateOf(true) }
+    var capture by remember { mutableStateOf<GuidanceGate.Capture?>(null) }
     var review by remember { mutableStateOf<SpokenReview?>(null) }
-    var systemConfirmation by remember { mutableStateOf(false) }
+    var systemConfirmation by remember { mutableStateOf<Any?>(null) }
     var language by remember { mutableStateOf("ar-SA") }
     var notice by remember { mutableStateOf<Int?>(null) }
     var listening by remember { mutableStateOf(false) }
@@ -47,45 +56,58 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         timeout?.let(main::removeCallbacks)
         timeout = null
         val old = recognizer
+        val lease = capture
         recognizer = null
-        if (old != null) {
-            runCatching { old.cancel() }
-            runCatching { old.destroy() }
+        capture = null
+        try {
+            if (old != null) {
+                runCatching { old.cancel() }
+                runCatching { old.destroy() }
+            }
+        } finally {
+            listening = false
+            if (lease != null) {
+                currentEndCapture(lease)
+                currentListening(false)
+            }
         }
-        listening = false
-        currentListening(false)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notice = if (it) R.string.voice_permission_granted else R.string.voice_permission_denied
+        if (ownerActive) notice = if (it) R.string.voice_permission_granted else R.string.voice_permission_denied
     }
     fun localAvailable(): Boolean = Build.VERSION.SDK_INT >= 31 && runCatching {
         SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     }.getOrDefault(false)
     DisposableEffect(lifecycleOwner) {
+        ownerActive = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 finish()
                 review = null
-                systemConfirmation = false
+                systemConfirmation = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            ownerActive = false
             lifecycleOwner.lifecycle.removeObserver(observer)
             finish()
             review = null
+            systemConfirmation = null
         }
     }
     LaunchedEffect(enabled) {
         if (!enabled) {
             finish()
             review = null
+            systemConfirmation = null
         }
     }
     fun begin(systemProvider: Boolean) {
-        if (!currentEnabled || recognizer != null ||
+        if (!ownerActive || !currentEnabled || recognizer != null || capture != null ||
             !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         review = null
+        systemConfirmation = null
         notice = null
         if (!systemProvider && !localAvailable()) {
             notice = R.string.voice_unavailable
@@ -97,13 +119,21 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
             catch (_: RuntimeException) { notice = R.string.voice_unavailable }
         } else if (recognizer == null && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             try {
-                silenceAudio()
-                val instance = if (systemProvider) SpeechRecognizer.createSpeechRecognizer(context)
-                    else if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-                    else return
-                recognizer = instance
+                val lease = currentBeginCapture {
+                    finish()
+                    review = null
+                    systemConfirmation = null
+                } ?: run {
+                    notice = R.string.voice_recognizer_busy
+                    return
+                }
+                capture = lease
                 listening = true
                 currentListening(true)
+                val instance = if (systemProvider) SpeechRecognizer.createSpeechRecognizer(context)
+                    else if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                    else { finish(); return }
+                recognizer = instance
                 instance.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) = Unit
                     override fun onBeginningOfSpeech() = Unit
@@ -125,7 +155,7 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                     }
                     override fun onResults(results: Bundle?) {
                         if (recognizer !== instance) return
-                        val next = if (currentEnabled &&
+                        val next = if (ownerActive && currentEnabled &&
                             lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
                             SpokenReview.from(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
                         else null
@@ -141,7 +171,11 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                     }
                 }
                 timeout = limit
-                main.postDelayed(limit, 12_000)
+                if (!main.postDelayed(limit, 12_000L)) {
+                    finish()
+                    notice = R.string.voice_failed
+                    return
+                }
                 instance.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
@@ -156,26 +190,33 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; review = null },
+        FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; review = null; systemConfirmation = null },
             enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_arabic)) })
-        FilterChip(selected = language == "en-US", onClick = { language = "en-US"; review = null },
+        FilterChip(selected = language == "en-US", onClick = { language = "en-US"; review = null; systemConfirmation = null },
             enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_english)) })
     }
     OutlinedButton(onClick = { begin(false) }, enabled = enabled && !listening,
         modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.voice_input))
     }
-    OutlinedButton(onClick = { systemConfirmation = true }, enabled = enabled && !listening,
+    OutlinedButton(onClick = {
+        if (ownerActive && currentEnabled && !listening &&
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+            systemConfirmation = Any()
+    }, enabled = enabled && !listening,
         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.voice_system)) }
-    if (systemConfirmation && enabled && !listening) {
-        AlertDialog(onDismissRequest = { systemConfirmation = false },
+    val approval = systemConfirmation
+    if (approval != null && enabled && !listening) {
+        AlertDialog(onDismissRequest = { if (systemConfirmation === approval) systemConfirmation = null },
             title = { Text(stringResource(R.string.voice_system)) },
             text = { Text(stringResource(R.string.voice_system_warning)) },
             confirmButton = { TextButton(onClick = {
-                systemConfirmation = false
-                begin(true)
+                if (ownerActive && systemConfirmation === approval) {
+                    systemConfirmation = null
+                    begin(true)
+                }
             }) { Text(stringResource(R.string.voice_system_accept)) } },
-            dismissButton = { TextButton(onClick = { systemConfirmation = false }) {
+            dismissButton = { TextButton(onClick = { if (systemConfirmation === approval) systemConfirmation = null }) {
                 Text(stringResource(R.string.voice_discard))
             } })
     }
@@ -192,7 +233,7 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
         Text(stringResource(if (displayed.options.size > 1) R.string.voice_review_multiple else R.string.voice_review))
         for ((index, reviewed) in displayed.options.withIndex()) {
             OutlinedButton(onClick = {
-                if (currentEnabled && !listening &&
+                if (ownerActive && currentEnabled && !listening &&
                     lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                     displayed.select(review, index)?.let { selected ->
                         review = null
@@ -200,7 +241,9 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                     }
                 }
             }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.voice_accept_number, reviewed))
+                val privateLabel = stringResource(R.string.voice_private_option, index + 1)
+                Text(stringResource(R.string.voice_accept_number, reviewed),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = privateLabel })
             }
         }
         OutlinedButton(onClick = { if (review === displayed) review = null }, modifier = Modifier.fillMaxWidth()) {
