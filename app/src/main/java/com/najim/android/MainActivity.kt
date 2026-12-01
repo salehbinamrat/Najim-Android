@@ -32,7 +32,8 @@ import com.najim.android.storage.AndroidVault
 import com.najim.android.storage.ProfileController
 import com.najim.android.storage.ProfileState
 import java.util.concurrent.Executors
-import com.najim.android.settings.AppearanceMode
+import com.najim.android.settings.SettingsState
+import com.najim.android.settings.SettingsController
 import com.najim.android.settings.AppearancePreferences
 import com.najim.android.feedback.AndroidTonePlayer
 import com.najim.android.feedback.ArabicSpeech
@@ -51,20 +52,9 @@ class MainActivity : ComponentActivity() {
     private var started = false
     private var startingDiscovery = false
     private var attemptHttpApproved = false
-    private var audioAllowed = false
-    private val speechEnabled = mutableStateOf(false)
+    private val settingsState = mutableStateOf(SettingsState())
+    private lateinit var settings: SettingsController
     private val speechAvailable = mutableStateOf(false)
-    private val speechSaving = mutableStateOf(false)
-    private val speechFailed = mutableStateOf(false)
-    private val feedbackEnabled = mutableStateOf(false)
-    private val feedbackReady = mutableStateOf(false)
-    private val feedbackSaving = mutableStateOf(false)
-    private val feedbackFailed = mutableStateOf(false)
-    private val appearance = mutableStateOf(AppearanceMode.SYSTEM)
-    private val appearanceReady = mutableStateOf(false)
-    private val appearanceSaving = mutableStateOf(false)
-    private val appearanceFailed = mutableStateOf(false)
-    private lateinit var appearancePreferences: AppearancePreferences
     private val discoveryState = mutableStateOf<DiscoveryState>(DiscoveryState.Unavailable)
     private val attemptState = mutableStateOf<LoginAttemptState>(LoginAttemptState.Idle)
     private val inputGeneration = mutableStateOf(0)
@@ -103,26 +93,14 @@ class MainActivity : ComponentActivity() {
         speechPlayer = ArabicSpeech(applicationContext) { available ->
             speechAvailable.value = available
         }
-        appearancePreferences = AppearancePreferences(applicationContext)
-        storageWorker.execute {
-            val loaded = runCatching { appearancePreferences.read() }
-            val audio = runCatching { appearancePreferences.readFeedbackEnabled() }
-            val speech = runCatching { appearancePreferences.readSpeechEnabled() }
-            main.post {
-                if (!isDestroyed) {
-                    appearance.value = loaded.getOrDefault(AppearanceMode.SYSTEM)
-                    appearanceFailed.value = loaded.isFailure
-                    appearanceReady.value = true
-                    feedbackEnabled.value = audio.getOrDefault(false)
-                    feedbackFailed.value = audio.isFailure
-                    feedbackReady.value = true
-                    audioAllowed = feedbackEnabled.value && audio.isSuccess
-                    speechEnabled.value = speech.getOrDefault(false)
-                    speechFailed.value = speech.isFailure
-                    syncGuidance()
-                }
-            }
+        settings = SettingsController(AppearancePreferences(applicationContext), storageWorker,
+            { task -> main.post { task() } }) { next ->
+            val previous = settingsState.value
+            settingsState.value = next
+            if (previous.audioAllowed != next.audioAllowed ||
+                previous.automaticSpeech != next.automaticSpeech) syncGuidance()
         }
+        settings.load()
         profiles = ProfileController(storageWorker, { task -> main.post { task() } },
             AndroidVault.create(applicationContext), { profileState.value = it })
         attempts = LoginAttemptController(
@@ -194,7 +172,7 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         setContent {
-            NajimTheme(appearance.value) {
+            NajimTheme(settingsState.value.appearance) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     key(inputGeneration.value) {
                         val scope = NetworkActionScope(discoveryState.value, inputGeneration.value)
@@ -204,21 +182,21 @@ class MainActivity : ComponentActivity() {
                             if (before == discoveryState.value) refreshInitialSession()
                         }, attemptState.value,
                             lifecycleOwner = this@MainActivity,
-                            appearance = appearance.value,
-                            appearanceReady = appearanceReady.value,
-                            appearanceSaving = appearanceSaving.value,
-                            appearanceFailed = appearanceFailed.value,
-                            changeAppearance = ::changeAppearance,
-                            feedbackEnabled = feedbackEnabled.value,
-                            feedbackReady = feedbackReady.value,
-                            feedbackSaving = feedbackSaving.value,
-                            feedbackFailed = feedbackFailed.value,
-                            changeFeedback = ::changeFeedback,
-                            speechEnabled = speechEnabled.value,
+                            appearance = settingsState.value.appearance,
+                            appearanceReady = settingsState.value.appearanceReady,
+                            appearanceSaving = settingsState.value.appearanceSaving,
+                            appearanceFailed = settingsState.value.appearanceFailed,
+                            changeAppearance = settings::changeAppearance,
+                            feedbackEnabled = settingsState.value.feedbackEnabled,
+                            feedbackReady = settingsState.value.feedbackReady,
+                            feedbackSaving = settingsState.value.feedbackSaving,
+                            feedbackFailed = settingsState.value.feedbackFailed,
+                            changeFeedback = settings::changeFeedback,
+                            speechEnabled = settingsState.value.speechEnabled,
                             speechAvailable = speechAvailable.value,
-                            speechSaving = speechSaving.value,
-                            speechFailed = speechFailed.value,
-                            changeSpeech = ::changeSpeech,
+                            speechSaving = settingsState.value.speechSaving,
+                            speechFailed = settingsState.value.speechFailed,
+                            changeSpeech = settings::changeSpeech,
                             readSessionAloud = { expected ->
                                 val active = expected.status as? com.najim.android.auth.SessionStatus.Active
                                 if (resumed && acceptsNetworkAction(scope) && guidance.mayOutput() &&
@@ -343,74 +321,13 @@ class MainActivity : ComponentActivity() {
     private fun acceptsNetworkAction(scope: NetworkActionScope): Boolean =
         scope.permits(discoveryState.value, inputGeneration.value, started)
 
-    private fun changeAppearance(mode: AppearanceMode) {
-        if (!appearanceReady.value || appearanceSaving.value || mode == appearance.value) return
-        appearanceSaving.value = true
-        appearanceFailed.value = false
-        val main = Handler(Looper.getMainLooper())
-        storageWorker.execute {
-            val saved = runCatching { appearancePreferences.write(mode) }.getOrDefault(false)
-            main.post {
-                if (!isDestroyed) {
-                    if (saved) appearance.value = mode
-                    appearanceFailed.value = !saved
-                    appearanceSaving.value = false
-                }
-            }
-        }
-    }
-
-    private fun changeFeedback(enabled: Boolean) {
-        if (!feedbackReady.value || feedbackSaving.value || speechSaving.value ||
-            (enabled == feedbackEnabled.value && !feedbackFailed.value)) return
-        feedbackSaving.value = true
-        feedbackFailed.value = false
-        if (!enabled) {
-            audioAllowed = false
-            syncGuidance()
-        }
-        val main = Handler(Looper.getMainLooper())
-        storageWorker.execute {
-            val saved = runCatching { appearancePreferences.writeFeedbackEnabled(enabled) }.getOrDefault(false)
-            main.post {
-                if (!isDestroyed) {
-                    if (saved) feedbackEnabled.value = enabled
-                    feedbackFailed.value = !saved
-                    // Fail silent if disabling could not be persisted, until explicit retry.
-                    audioAllowed = saved && enabled
-                    syncGuidance()
-                    feedbackSaving.value = false
-                }
-            }
-        }
-    }
-
     private fun syncGuidance() {
-        val speech = speechEnabled.value && !speechFailed.value && !speechSaving.value
-        guidance.configure(audioAllowed, speech)
+        val state = settingsState.value
+        guidance.configure(state.audioAllowed, state.automaticSpeech)
         guidance.foreground(resumed)
-        if (resumed && audioAllowed && speech) speechPlayer.prepare() else speechPlayer.stop()
-        if (!resumed || !audioAllowed || speech) tonePlayer.stop()
-    }
-
-    private fun changeSpeech(enabled: Boolean) {
-        if (!feedbackReady.value || !audioAllowed || feedbackSaving.value || speechSaving.value ||
-            (enabled == speechEnabled.value && !speechFailed.value)) return
-        speechSaving.value = true
-        speechFailed.value = false
-        syncGuidance()
-        val main = Handler(Looper.getMainLooper())
-        storageWorker.execute {
-            val saved = runCatching { appearancePreferences.writeSpeechEnabled(enabled) }.getOrDefault(false)
-            main.post {
-                if (!isDestroyed) {
-                    if (saved) speechEnabled.value = enabled
-                    speechFailed.value = !saved
-                    speechSaving.value = false
-                    syncGuidance()
-                }
-            }
-        }
+        if (resumed && state.audioAllowed && state.automaticSpeech) speechPlayer.prepare()
+        else speechPlayer.stop()
+        if (!resumed || !state.audioAllowed || state.automaticSpeech) tonePlayer.stop()
     }
 
     override fun onResume() {
@@ -465,6 +382,7 @@ class MainActivity : ComponentActivity() {
         guidance.foreground(false)
         guidance.cancelCapture()
         syncGuidance()
+        settings.dispose()
         attempts.dispose()
         profiles.dispose()
         session.dispose()
