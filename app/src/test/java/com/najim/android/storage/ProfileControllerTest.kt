@@ -237,4 +237,36 @@ class ProfileControllerTest {
         assertEquals(VaultResult.Unavailable, f.vault.saveConfirmed(save))
     }
 
+
+    @Test fun changedVaultBetweenCatalogAndLoadDoesNotFillNewCredential() {
+        val f = savedFixture()
+        val p = f.state.profiles.single()
+        val c = f.state.cards.single()
+        val save = requireNotNull(ConfirmedVoucherSave.authorize(p, wifi, wifi, "000123", "new-secret",
+            LoginProtocol.HTTPS_PAP, GatewayLoginResult.MATCHING_SESSION, true))
+        assertTrue(f.controller.loadCard(wifi, p, c) { error("stale selection must not fill") })
+        assertTrue(f.vault.saveConfirmed(save) is VaultResult.Ok)
+        f.finish()
+        assertEquals(ProfileNotice.UNAVAILABLE, f.state.notice)
+        assertTrue(f.state.ready)
+        assertEquals(c.id, f.state.cards.single().id)
+    }
+
+    @Test fun changedVaultBetweenCatalogAndDeleteRequiresNewSelection() {
+        val f = savedFixture()
+        val p = f.state.profiles.single()
+        val c = f.state.cards.single()
+        assertTrue(f.controller.deleteCard(wifi, p, c))
+        val save = requireNotNull(ConfirmedVoucherSave.authorize(p, wifi, wifi, "000123", "new-secret",
+            LoginProtocol.HTTPS_PAP, GatewayLoginResult.MATCHING_SESSION, true))
+        assertTrue(f.vault.saveConfirmed(save) is VaultResult.Ok)
+        f.finish()
+        assertEquals(ProfileNotice.UNAVAILABLE, f.state.notice)
+        assertEquals("new-secret", (f.vault.list(p.id) as VaultResult.Ok).value.single().password)
+        assertFalse(f.controller.deleteCard(wifi, p, c))
+        assertTrue(f.controller.deleteCard(wifi, f.state.profiles.single(), f.state.cards.single()))
+        f.finish()
+        assertEquals(ProfileNotice.DELETED, f.state.notice)
+    }
+
 }

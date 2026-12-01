@@ -100,7 +100,7 @@ internal class ProfileController(
             record?.let(fill)
             record = null
         }) {
-            val result = vault.readSelected(profile, card.id)
+            val result = vault.readSelected(profile, card)
             record = (result as? VaultResult.Ok)?.value
             val message = when {
                 result !is VaultResult.Ok -> ProfileNotice.UNAVAILABLE
@@ -116,7 +116,7 @@ internal class ProfileController(
     fun deleteCard(network: DiscoveryState, profile: NetworkProfile, card: SavedVoucher): Boolean {
         if (!acceptsCard(network, profile, card)) return false
         return launch {
-            val result = vault.remove(profile.id, card.id)
+            val result = vault.removeSelected(profile, card)
             readCatalog(when (result) {
                 is VaultResult.Ok -> if (result.value) ProfileNotice.DELETED else ProfileNotice.NOT_FOUND
                 else -> ProfileNotice.UNAVAILABLE

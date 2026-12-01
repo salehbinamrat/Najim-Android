@@ -18,6 +18,8 @@ class VoucherVaultTest {
     private class Backend : VaultBackend {
         var bytes: ByteArray? = null
         var fail = false
+        var ignoreWrite = false
+        var failAfterWrite = false
         var beforeRead: () -> Unit = {}
         override fun read(): ByteArray? {
             beforeRead()
@@ -25,7 +27,8 @@ class VoucherVaultTest {
         }
         override fun replace(envelope: ByteArray) {
             if (fail) throw IOException("write failed")
-            bytes = envelope.copyOf()
+            if (!ignoreWrite) bytes = envelope.copyOf()
+            if (failAfterWrite) throw IOException("commit outcome unknown")
         }
     }
     private inner class Keys : VaultKeys {
@@ -576,6 +579,97 @@ class VoucherVaultTest {
         assertTrue(reopened.saveConfirmed(confirmed(p, "9999")) is VaultResult.Ok)
         assertEquals(listOf("1002", "1003", "1004", "1000", "9999"), f.list().map { it.username })
         assertEquals(List(5) { "200" + it }, f.list(other).map { it.username })
+    }
+
+
+    @Test fun selectedDeleteRejectsChangedCredentialsEvenWhenIdAndMaskMatch() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        assertTrue(f.vault.createProfile(p) is VaultResult.Ok)
+        val initial = record()
+        assertTrue(f.vault.put(initial) is VaultResult.Ok)
+        val old = (f.vault.catalog() as VaultResult.Ok).value.cards.single()
+        assertTrue(f.vault.put(VaultRecord(initial.id, profile, initial.gateway, initial.protocol,
+            initial.username, "new-secret")) is VaultResult.Ok)
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(p, old))
+        assertEquals(VaultResult.Unavailable, f.vault.readSelected(p, old))
+        assertArrayEquals(before, f.backend.bytes)
+        val current = (f.vault.catalog() as VaultResult.Ok).value.cards.single()
+        assertEquals(old.id, current.id)
+        assertEquals(old.maskedAccount, current.maskedAccount)
+        assertEquals("new-secret", (f.vault.readSelected(p, current) as VaultResult.Ok).value?.password)
+        assertTrue((f.vault.removeSelected(p, current) as VaultResult.Ok).value)
+    }
+
+    @Test fun currentSelectionCannotDeleteAnotherProfileOrUseUnboundCard() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        val q = NetworkProfile(other, "Two", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.createProfile(q)
+        f.vault.saveConfirmed(confirmed(p, "0012"))
+        f.vault.saveConfirmed(confirmed(q, "0012"))
+        val catalog = (f.vault.catalog() as VaultResult.Ok).value
+        val c = catalog.cards.single { it.profileId == profile }
+        val unbound = SavedVoucher(c.id, c.profileId, c.maskedAccount, c.protocol)
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(q, c))
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(p, unbound))
+        assertArrayEquals(before, f.backend.bytes)
+        assertTrue((f.vault.removeSelected(p, c) as VaultResult.Ok).value)
+        assertEquals("0012", f.list(other).single().username)
+    }
+
+    @Test fun silentBackendWriteFailureCannotReportDeletionSuccess() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.saveConfirmed(confirmed(p, "0012"))
+        val c = (f.vault.catalog() as VaultResult.Ok).value.cards.single()
+        val before = f.backend.bytes!!.copyOf()
+        f.backend.ignoreWrite = true
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(p, c))
+        assertArrayEquals(before, f.backend.bytes)
+        assertEquals(1, f.list().size)
+    }
+
+    @Test fun uncertainCommitNeverAutomaticallyRestoresDeletedCard() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        val q = NetworkProfile(other, "Two", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.createProfile(q)
+        f.vault.saveConfirmed(confirmed(p, "0012"))
+        f.vault.saveConfirmed(confirmed(q, "0099"))
+        val c = (f.vault.catalog() as VaultResult.Ok).value.cards.single { it.profileId == profile }
+        f.backend.failAfterWrite = true
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(p, c))
+        f.backend.failAfterWrite = false
+        val reopened = VoucherVault(f.backend, f.keys)
+        assertTrue((reopened.list(profile) as VaultResult.Ok).value.isEmpty())
+        assertEquals("0099", (reopened.list(other) as VaultResult.Ok).value.single().username)
+        assertEquals(VaultResult.Unavailable, reopened.removeSelected(p, c))
+    }
+
+    @Test fun failedDeleteBeforeCommitPreservesAllProfilesAndOrderAfterReopen() {
+        val f = Fixture()
+        val p = NetworkProfile(profile, "One", "10.0.0.1")
+        val q = NetworkProfile(other, "Two", "10.0.0.1")
+        f.vault.createProfile(p)
+        f.vault.createProfile(q)
+        repeat(5) {
+            f.vault.saveConfirmed(confirmed(p, "100" + it))
+            f.vault.saveConfirmed(confirmed(q, "200" + it))
+        }
+        val c = (f.vault.catalog() as VaultResult.Ok).value.cards.first { it.profileId == profile }
+        val before = f.backend.bytes!!.copyOf()
+        f.backend.fail = true
+        assertEquals(VaultResult.Unavailable, f.vault.removeSelected(p, c))
+        assertArrayEquals(before, f.backend.bytes)
+        val reopened = VoucherVault(f.backend, f.keys)
+        assertEquals(List(5) { "100" + it }, (reopened.list(profile) as VaultResult.Ok).value.map { it.username })
+        assertEquals(List(5) { "200" + it }, (reopened.list(other) as VaultResult.Ok).value.map { it.username })
     }
 
 }

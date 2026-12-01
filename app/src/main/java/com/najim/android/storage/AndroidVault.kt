@@ -74,8 +74,7 @@ private class AtomicVaultBackend(private val file: AtomicFile) : VaultBackend {
             file.failWrite(stream)
             throw failure
         }
-        // AtomicFile finishWrite can report failure via logging instead of throwing.
-        val committed = read() ?: throw IOException("Vault write unavailable")
-        if (!committed.contentEquals(envelope)) throw IOException("Vault write not verified")
+        // AtomicFile may log failures without throwing. VoucherVault verifies the
+        // committed bytes before reporting success, including for this backend.
     }
 }

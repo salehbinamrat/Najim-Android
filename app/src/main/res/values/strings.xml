@@ -174,7 +174,7 @@
     <string name="profile_created">تم إنشاء الملف التعريفي المشفر.</string>
     <string name="profile_saved">تم حفظ الكرت في الملف المشفر.</string>
     <string name="profile_full">بلغ التخزين الحد المسموح. لم تحذف أي بيانات.</string>
-    <string name="profile_unavailable">تعذر إتمام عملية التخزين المشفر. لم يتم تأكيد الحفظ.</string>
+    <string name="profile_unavailable">تعذر تأكيد عملية التخزين أو تغيرت البيانات. حدث القائمة وراجع الحالة قبل المحاولة مجددا.</string>
     <string name="profile_invalid">اسم الملف غير صالح.</string>
     <string name="profile_save_card">حفظ رقم الكرت وكلمة المرور إن وجدت بعد مطابقة الجلسة لهذه المحاولة فقط</string>
     <string name="profile_save_legacy">أوافق على الحفظ بناء على نتيجة HTTP التي لا تثبت هوية البوابة</string>
