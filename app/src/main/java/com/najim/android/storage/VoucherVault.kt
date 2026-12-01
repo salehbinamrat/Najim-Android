@@ -56,13 +56,14 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
 
     fun createProfile(profile: NetworkProfile): VaultResult<Unit> = synchronized(lock) {
         guarded {
-            val old = load()
+            val loaded = loadSnapshot()
+            val old = loaded.document
             require(old.profiles.none { it.id == profile.id || it.name.equals(profile.name, ignoreCase = true) })
             // Do not silently adopt orphaned v1 records into a newly created profile.
             require(old.records.none { it.profileId == profile.id })
             if (old.profiles.size == VaultDocument.MAX_PROFILES) VaultResult.Full
             else {
-                persist(VaultDocument(old.records, old.profiles + profile))
+                persist(VaultDocument(old.records, old.profiles + profile), loaded)
                 VaultResult.Ok(Unit)
             }
         }
@@ -70,20 +71,22 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
 
     fun setRetention(profile: NetworkProfile, mode: RetentionMode): VaultResult<Unit> = synchronized(lock) {
         guarded {
-            val old = load()
+            val loaded = loadSnapshot()
+            val old = loaded.document
             val stored = old.profiles.singleOrNull { it.id == profile.id }
                 ?: return@guarded VaultResult.Unavailable
             if (stored.name != profile.name || stored.gateway != profile.gateway ||
                 stored.retention != profile.retention) return@guarded VaultResult.Unavailable
             val updated = NetworkProfile(stored.id, stored.name, stored.gateway, mode)
-            persist(VaultDocument(old.records, old.profiles.map { if (it.id == stored.id) updated else it }))
+            persist(VaultDocument(old.records, old.profiles.map { if (it.id == stored.id) updated else it }), loaded)
             VaultResult.Ok(Unit)
         }
     }
 
     fun saveConfirmed(save: ConfirmedVoucherSave): VaultResult<Unit> = synchronized(lock) {
         guarded {
-            val old = load()
+            val loaded = loadSnapshot()
+            val old = loaded.document
             val profile = old.profiles.singleOrNull { it.id == save.record.profileId }
                 ?: return@guarded VaultResult.Unavailable
             if (profile.gateway != save.record.gateway || profile.name != save.profileName ||
@@ -98,21 +101,22 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
             val duplicate = duplicates.singleOrNull()
             val record = if (duplicate == null) save.record else VaultRecord(duplicate.id, profile.id,
                 profile.gateway, save.record.protocol, save.record.username, save.record.password)
-            putIn(old, record, profile.retention)
+            putIn(loaded, record, profile.retention)
         }
     }
 
     // Low-level API retained for storage migration/testing; UI must use saveConfirmed.
     fun put(record: VaultRecord): VaultResult<Unit> = synchronized(lock) {
         guarded {
-            putIn(load(), record)
+            putIn(loadSnapshot(), record)
         }
     }
 
-    private fun putIn(old: VaultDocument, record: VaultRecord,
+    private fun putIn(loaded: LoadedVault, record: VaultRecord,
                       mode: RetentionMode = RetentionMode.MANUAL): VaultResult<Unit> {
+        val old = loaded.document
         val existing = old.records.firstOrNull { it.id == record.id }
-        require(existing == null || existing.profileId == record.profileId)
+        require(existing == null || (existing.profileId == record.profileId && existing.gateway == record.gateway))
         val remaining = old.records.filterNot { it.id == record.id }
         val sameProfile = remaining.filter { it.profileId == record.profileId }
         // The stored sequence is oldest to newest by last successful save. No clock dependency.
@@ -123,32 +127,51 @@ internal class VoucherVault(private val backend: VaultBackend, private val keys:
         val next = remaining.filterNot { it.id in evicted } + record
         if (next.size > VaultLimits.MAX_DOCUMENT_RECORDS) return VaultResult.Full
         // Eviction and insertion are a single authenticated atomic replacement.
-        persist(VaultDocument(next, old.profiles))
+        persist(VaultDocument(next, old.profiles), loaded)
         return VaultResult.Ok(Unit)
     }
 
     fun remove(profile: UUID, id: UUID): VaultResult<Boolean> = synchronized(lock) {
         guarded {
-            val old = load()
+            val loaded = loadSnapshot()
+            val old = loaded.document
             val next = old.records.filterNot { it.profileId == profile && it.id == id }
             if (next.size == old.records.size) VaultResult.Ok(false)
             else {
-                persist(VaultDocument(next, old.profiles))
+                persist(VaultDocument(next, old.profiles), loaded)
                 VaultResult.Ok(true)
             }
         }
     }
 
-    private fun load(): VaultDocument {
-        val envelope = backend.read() ?: return VaultDocument()
+    private class LoadedVault(val document: VaultDocument, val envelope: ByteArray?)
+
+    private fun load(): VaultDocument = loadSnapshot().document
+
+    private fun loadSnapshot(): LoadedVault {
+        val envelope = backend.read() ?: return LoadedVault(VaultDocument(), null)
         // Never generate a replacement key over existing ciphertext.
         val key = keys.existing() ?: error("Vault key unavailable")
         val plain = VaultCipher.open(key, envelope)
-        return try { VaultCodec.decodeDocument(plain) } finally { plain.fill(0) }
+        return try { LoadedVault(VaultCodec.decodeDocument(plain), envelope) }
+        finally { plain.fill(0) }
     }
 
-    private fun persist(document: VaultDocument) {
-        val key = keys.existing() ?: keys.create()
+    private fun persist(document: VaultDocument, loaded: LoadedVault) {
+        // Recheck the original authenticated envelope and key before replacing.
+        // This is a defensive precondition, not a cross-process compare-and-swap.
+        val previous = loaded.envelope
+        val observed = backend.read()
+        require(if (previous == null) observed == null
+            else observed != null && previous.contentEquals(observed))
+        val key = if (previous == null) keys.existing() ?: keys.create()
+        else {
+            val current = keys.existing() ?: error("Vault key unavailable")
+            // Do not allow a different key to silently replace a readable vault.
+            val checked = VaultCipher.open(current, previous)
+            checked.fill(0)
+            current
+        }
         val plain = VaultCodec.encodeDocument(document)
         try { backend.replace(VaultCipher.seal(key, plain)) }
         finally { plain.fill(0) }
