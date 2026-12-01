@@ -34,6 +34,7 @@
     <string name="voice_network_failure">تعذر اتصال محرك الصوت. جرب المحرك المحلي أو الكاميرا.</string>
     <string name="voice_recognizer_busy">محرك الصوت مشغول. أوقف أي تسجيل آخر وأعد المحاولة.</string>
     <string name="voice_accept_number">استخدام الرقم %1$s</string>
+    <string name="voice_private_option">استخدام القراءة رقم %1$d. الرقم مخفي عن قارئ الشاشة.</string>
     <string name="voice_hint">انطق كل رقم منفردا، بما في ذلك الأصفار في بداية الكرت. يعتمد التعرف المحلي على توفر نموذج اللغة في الهاتف. لا تنطق كلمة المرور.</string>
     <string name="voice_listening">جار الاستماع للأرقام…</string>
     <string name="voice_stop">إلغاء الاستماع</string>
@@ -45,7 +46,7 @@
     <string name="voice_accept">استخدام الرقم</string>
     <string name="voice_discard">إلغاء الرقم</string>
     <string name="speech_read_metrics">قراءة حالة الكرت صوتيا</string>
-    <string name="speech_read_unavailable">يتم تهيئة الصوت العربي المحلي. اضغط مرة أخرى إن توفر الصوت. إذا تعذر، ثبّت صوتا عربيا محليا من إعدادات تحويل النص إلى كلام في أندرويد.</string>
+    <string name="speech_read_unavailable">الصوت العربي المحلي غير جاهز. اضغط مرة أخرى بعد توفره لقراءة الحالة الحالية. إذا تعذر، ثبّت صوتا عربيا محليا من إعدادات تحويل النص إلى كلام في أندرويد.</string>
     <string name="password_show">إظهار</string>
     <string name="password_hide">إخفاء</string>
     <string name="login_protocol">طريقة المصادقة</string>

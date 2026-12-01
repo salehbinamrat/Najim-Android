@@ -18,6 +18,12 @@ internal class ArabicSpeech(context: Context, private val availability: (Boolean
     private var generation = 0
     private var ready = false
     private var metricsSpeech = false
+    private var initializationTimeout: Runnable? = null
+
+    private fun clearInitializationTimeout() {
+        initializationTimeout?.let(main::removeCallbacks)
+        initializationTimeout = null
+    }
 
     fun prepare() {
         if (engine != null) return
@@ -26,6 +32,7 @@ internal class ArabicSpeech(context: Context, private val availability: (Boolean
             engine = TextToSpeech(app) { result ->
                 main.post {
                     if (attempt == generation) {
+                        clearInitializationTimeout()
                         val current = engine
                         ready = if (result != TextToSpeech.SUCCESS || current == null) false
                         else runCatching {
@@ -36,13 +43,17 @@ internal class ArabicSpeech(context: Context, private val availability: (Boolean
                                     .thenBy { it.latency }.thenBy { it.name })
                                 .firstOrNull()
                             voice != null && current.setVoice(voice) == TextToSpeech.SUCCESS &&
-                                current.voice?.let { it.locale.language == "ar" && !it.isNetworkConnectionRequired } == true
+                                current.voice?.let { it.locale.language == "ar" && !it.isNetworkConnectionRequired &&
+                                    "notInstalled" !in it.features.orEmpty() } == true
                         }.getOrDefault(false)
-                        availability(ready)
+                        if (ready) availability(true) else stop()
                     }
                 }
             }
-        } catch (_: RuntimeException) { availability(false) }
+            val deadline = Runnable { if (attempt == generation && !ready) stop() }
+            initializationTimeout = deadline
+            if (!main.postDelayed(deadline, 5_000L)) stop()
+        } catch (_: RuntimeException) { stop() }
     }
 
     fun speak(cue: SpeechCue): Boolean = speakText(app.getString(phrase(cue)))
@@ -77,6 +88,7 @@ internal class ArabicSpeech(context: Context, private val availability: (Boolean
 
     fun stop() {
         generation++
+        clearInitializationTimeout()
         ready = false
         metricsSpeech = false
         val old = engine

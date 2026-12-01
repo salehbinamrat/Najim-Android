@@ -44,6 +44,8 @@ internal fun FoundationScreen(
     speechEnabled: Boolean, speechAvailable: Boolean, speechSaving: Boolean,
     speechFailed: Boolean, changeSpeech: (Boolean) -> Unit,
     readSessionAloud: (SessionViewState.Snapshot) -> Boolean, silenceAudio: () -> Unit,
+    beginVoiceCapture: (() -> Unit) -> com.najim.android.feedback.GuidanceGate.Capture?,
+    endVoiceCapture: (com.najim.android.feedback.GuidanceGate.Capture) -> Unit,
     profileState: ProfileState, refreshProfiles: () -> Boolean, createProfile: (String) -> Boolean,
     setRetention: (NetworkProfile, RetentionMode) -> Boolean,
     loadCard: (NetworkProfile, SavedVoucher, (VaultRecord) -> Unit) -> Boolean,
@@ -198,7 +200,8 @@ internal fun FoundationScreen(
             }
             key(network, selectedProfile) {
                 VoiceInputPanel(lifecycleOwner, enabled = !otherBusy && !galleryActive,
-                    onListening = { voiceBusy = it }, silenceAudio = silenceAudio,
+                    onListening = { voiceBusy = it }, beginCapture = beginVoiceCapture,
+                    endCapture = endVoiceCapture,
                     onAccepted = { code ->
                         if (section == NajimSection.LOGIN && scanAccepted()) {
                             username = code

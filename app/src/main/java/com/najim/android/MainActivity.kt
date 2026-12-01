@@ -54,7 +54,6 @@ class MainActivity : ComponentActivity() {
     private var audioAllowed = false
     private val speechEnabled = mutableStateOf(false)
     private val speechAvailable = mutableStateOf(false)
-    private var pendingReadAloud: SessionViewState.Snapshot? = null
     private val speechSaving = mutableStateOf(false)
     private val speechFailed = mutableStateOf(false)
     private val feedbackEnabled = mutableStateOf(false)
@@ -103,12 +102,6 @@ class MainActivity : ComponentActivity() {
         }
         speechPlayer = ArabicSpeech(applicationContext) { available ->
             speechAvailable.value = available
-            val requested = pendingReadAloud
-            pendingReadAloud = null
-            val active = requested?.status as? com.najim.android.auth.SessionStatus.Active
-            if (available && resumed && requested != null && sessionState.value === requested && active != null) {
-                speechPlayer.speakMetrics(active.account.metrics, active.legacy)
-            }
         }
         appearancePreferences = AppearancePreferences(applicationContext)
         storageWorker.execute {
@@ -140,7 +133,6 @@ class MainActivity : ComponentActivity() {
                 val previous = attemptState.value
                 attemptState.value = next
                 if (previous != next && next !is LoginAttemptState.Finished) {
-                    pendingReadAloud = null
                     speechPlayer.silence()
                     tonePlayer.stop()
                 }
@@ -174,7 +166,6 @@ class MainActivity : ComponentActivity() {
                 if (next !is SessionViewState.Snapshot)
                     statusDiagnostics.value = emptyList()
                 if (previous != next) {
-                    pendingReadAloud = null
                     if (next == SessionViewState.Loading || next is SessionViewState.Snapshot)
                         speechPlayer.silenceMetrics()
                     else speechPlayer.silence()
@@ -183,6 +174,11 @@ class MainActivity : ComponentActivity() {
             }, transport::logout)
         discovery = WifiDiscovery(this) {
             val changed = discoveryState.value != it
+            if (changed) {
+                guidance.cancelCapture()
+                tonePlayer.stop()
+                speechPlayer.silence()
+            }
             // Publish the new selection before synchronous controller notifications.
             discoveryState.value = it
             attempts.networkChanged(it)
@@ -225,20 +221,26 @@ class MainActivity : ComponentActivity() {
                             changeSpeech = ::changeSpeech,
                             readSessionAloud = { expected ->
                                 val active = expected.status as? com.najim.android.auth.SessionStatus.Active
-                                if (resumed && sessionState.value === expected && active != null &&
-                                    !session.busy) {
+                                if (resumed && acceptsNetworkAction(scope) && guidance.mayOutput() &&
+                                    sessionState.value === expected && active != null && !session.busy) {
                                     tonePlayer.stop()
                                     if (!speechAvailable.value) {
-                                        // Initialize on first explicit tap and read only this still-current snapshot.
-                                        pendingReadAloud = null
-                                        speechPlayer.stop()
-                                        pendingReadAloud = expected
+                                        // Initialization never queues sensitive session metrics.
+                                        // A fresh explicit tap is required once the local voice is ready.
                                         speechPlayer.prepare()
                                         false
                                     } else speechPlayer.speakMetrics(active.account.metrics, active.legacy)
                                 } else false
                             },
-                            silenceAudio = { pendingReadAloud = null; tonePlayer.stop(); speechPlayer.silence() },
+                            silenceAudio = { tonePlayer.stop(); speechPlayer.silence() },
+                            beginVoiceCapture = { cancel ->
+                                if (!acceptsScanAction(scope)) null
+                                else guidance.beginCapture(cancel)?.also {
+                                    tonePlayer.stop()
+                                    speechPlayer.silence()
+                                }
+                            },
+                            endVoiceCapture = guidance::endCapture,
                             scanAccepted = {
                                 if (!acceptsScanAction(scope)) false
                                 else {
@@ -419,7 +421,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         resumed = false
-        pendingReadAloud = null
+        guidance.foreground(false)
+        guidance.cancelCapture()
         syncGuidance()
         super.onPause()
     }
@@ -459,6 +462,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         resumed = false
+        guidance.foreground(false)
+        guidance.cancelCapture()
         syncGuidance()
         attempts.dispose()
         profiles.dispose()
