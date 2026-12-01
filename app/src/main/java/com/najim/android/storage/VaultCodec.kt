@@ -80,6 +80,20 @@ internal object VaultCodec {
     @Throws(IOException::class)
     fun decode(bytes: ByteArray): List<VaultRecord> = decodeDocument(bytes).records
 
+    private fun readId(input: DataInputStream): UUID {
+        val encoded = input.readUTF()
+        val id = UUID.fromString(encoded)
+        // All supported writers use UUID.toString(); reject shortened aliases.
+        require(id.toString() == encoded)
+        return id
+    }
+
+    private fun readPassword(input: DataInputStream): String? = when (input.readUnsignedByte()) {
+        0 -> null
+        1 -> input.readUTF()
+        else -> throw IOException("Invalid vault field")
+    }
+
     fun decodeDocument(bytes: ByteArray): VaultDocument {
         require(bytes.size <= VaultLimits.MAX_PLAINTEXT)
         return DataInputStream(ByteArrayInputStream(bytes)).use { input ->
@@ -89,7 +103,7 @@ internal object VaultCodec {
                 val count = input.readInt()
                 require(count in 0..VaultDocument.MAX_PROFILES)
                 List(count) {
-                    val id = UUID.fromString(input.readUTF())
+                    val id = readId(input)
                     val name = input.readUTF()
                     val gateway = input.readUTF()
                     val mode = if (version == VERSION) RetentionMode.valueOf(input.readUTF()) else RetentionMode.MANUAL
@@ -100,12 +114,12 @@ internal object VaultCodec {
             val limit = if (version == VERSION) VaultLimits.MAX_DOCUMENT_RECORDS else VaultLimits.MAX_LEGACY_RECORDS
             require(size in 0..limit)
             val records = List(size) {
-                val id = UUID.fromString(input.readUTF())
-                val profile = UUID.fromString(input.readUTF())
+                val id = readId(input)
+                val profile = readId(input)
                 val gateway = input.readUTF()
                 val protocol = LoginProtocol.valueOf(input.readUTF())
                 val username = input.readUTF()
-                val password = if (input.readBoolean()) input.readUTF() else null
+                val password = readPassword(input)
                 VaultRecord(id, profile, gateway, protocol, username, password)
             }
             require(input.read() == -1)

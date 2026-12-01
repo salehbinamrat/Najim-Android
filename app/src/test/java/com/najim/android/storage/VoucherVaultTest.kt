@@ -18,7 +18,11 @@ class VoucherVaultTest {
     private class Backend : VaultBackend {
         var bytes: ByteArray? = null
         var fail = false
-        override fun read() = bytes?.copyOf()
+        var beforeRead: () -> Unit = {}
+        override fun read(): ByteArray? {
+            beforeRead()
+            return bytes?.copyOf()
+        }
         override fun replace(envelope: ByteArray) {
             if (fail) throw IOException("write failed")
             bytes = envelope.copyOf()
@@ -27,7 +31,11 @@ class VoucherVaultTest {
     private inner class Keys : VaultKeys {
         var stored: SecretKey? = null
         var created = 0
-        override fun existing() = stored
+        var beforeExisting: () -> Unit = {}
+        override fun existing(): SecretKey? {
+            beforeExisting()
+            return stored
+        }
         override fun create(): SecretKey {
             created++
             return key().also { stored = it }
@@ -398,5 +406,88 @@ class VoucherVaultTest {
             assertThrows(IllegalArgumentException::class.java) { buffer.write(1) }
             assertEquals(VaultLimits.MAX_PLAINTEXT, buffer.size())
         } finally { buffer.wipe() }
+    }
+
+    @Test fun keyLostAfterAuthenticatedReadDoesNotCreateReplacement() {
+        val f = Fixture()
+        assertTrue(f.vault.put(record()) is VaultResult.Ok)
+        val before = f.backend.bytes!!.copyOf()
+        var calls = 0
+        f.keys.beforeExisting = { if (++calls == 2) f.keys.stored = null }
+        assertEquals(VaultResult.Unavailable, f.vault.put(record(user = "009999")))
+        assertEquals(1, f.keys.created)
+        assertArrayEquals(before, f.backend.bytes)
+    }
+
+    @Test fun keyChangedBetweenReadAndWriteDoesNotReplaceCiphertext() {
+        val f = Fixture()
+        assertTrue(f.vault.put(record()) is VaultResult.Ok)
+        val before = f.backend.bytes!!.copyOf()
+        val id = f.list().single().id
+        var calls = 0
+        f.keys.beforeExisting = { if (++calls == 2) f.keys.stored = key() }
+        assertEquals(VaultResult.Unavailable, f.vault.remove(profile, id))
+        assertArrayEquals(before, f.backend.bytes)
+        assertEquals(1, f.keys.created)
+    }
+
+    @Test fun changedEnvelopeBeforeCommitIsNotOverwritten() {
+        val f = Fixture()
+        val original = record()
+        assertTrue(f.vault.put(original) is VaultResult.Ok)
+        val replacement = VaultCipher.seal(requireNotNull(f.keys.stored),
+            VaultCodec.encode(listOf(record(user = "009999"))))
+        var reads = 0
+        f.backend.beforeRead = { if (++reads == 2) f.backend.bytes = replacement.copyOf() }
+        assertEquals(VaultResult.Unavailable, f.vault.remove(profile, original.id))
+        assertArrayEquals(replacement, f.backend.bytes)
+    }
+
+    @Test fun newCiphertextAppearingBeforeFirstWriteBlocksKeyCreation() {
+        val f = Fixture()
+        val replacement = VaultCipher.seal(key(), VaultCodec.encode(listOf(record())))
+        var reads = 0
+        f.backend.beforeRead = { if (++reads == 2) f.backend.bytes = replacement.copyOf() }
+        assertEquals(VaultResult.Unavailable, f.vault.put(record()))
+        assertEquals(0, f.keys.created)
+        assertArrayEquals(replacement, f.backend.bytes)
+    }
+
+    @Test fun orphanRecordCannotChangeGatewayUsingSameId() {
+        val f = Fixture()
+        val original = record()
+        assertTrue(f.vault.put(original) is VaultResult.Ok)
+        val before = f.backend.bytes!!.copyOf()
+        assertEquals(VaultResult.Unavailable, f.vault.put(VaultRecord(original.id, profile,
+            "10.0.0.2", original.protocol, original.username, original.password)))
+        assertArrayEquals(before, f.backend.bytes)
+    }
+
+    @Test fun codecRejectsNonCanonicalUuidAndBooleanAcrossSupportedFormats() {
+        for (version in 1..3) {
+            fun document(id: String, flag: Int): ByteArray {
+                val buffer = java.io.ByteArrayOutputStream()
+                java.io.DataOutputStream(buffer).use { out ->
+                    out.writeInt(version)
+                    if (version >= 2) out.writeInt(0)
+                    out.writeInt(1)
+                    out.writeUTF(id)
+                    out.writeUTF(profile.toString())
+                    out.writeUTF("10.0.0.1")
+                    out.writeUTF(LoginProtocol.HTTPS_PAP.name)
+                    out.writeUTF("001234")
+                    out.writeByte(flag)
+                    if (flag != 0) out.writeUTF("secret")
+                }
+                return buffer.toByteArray()
+            }
+            val id = UUID.randomUUID().toString()
+            assertNull(VaultCodec.decode(document(id, 0)).single().password)
+            assertEquals("secret", VaultCodec.decode(document(id, 1)).single().password)
+            assertThrows(IOException::class.java) { VaultCodec.decode(document(id, 2)) }
+            assertThrows(IllegalArgumentException::class.java) {
+                VaultCodec.decode(document("1-1-1-1-1", 0))
+            }
+        }
     }
 }
