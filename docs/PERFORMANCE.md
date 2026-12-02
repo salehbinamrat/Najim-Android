@@ -27,3 +27,7 @@ PR71 passed both jobs in 46918655783 and merged 2dcf0d30b16c996482a9c57e58092155
 
 
 Consolidated with PR73: bound each regular vault file read to its checked channel size (maximum 256 KiB + 64 bytes), use one exact-sized array and reject inconsistent length/zero progress. Preserve existing cryptographic checks and AtomicFile recovery. Five additional JVM reader tests; nine new tests in the combined PR. Keep the original four-task queue bound and lazy backend tests. No device performance measurements.
+
+
+## Phase 24B — bounded gateway response I/O
+PR72 exact head passed both jobs in 46922443322 and merged 8eed79c26b3862ca3b75b70803b19d4a6dfea9f9. Replace ByteArrayOutputStream plus scratch-buffer copies with direct bounded reads into a growing array, probe one byte at allocation boundaries before growth, return exact-size backing array when full, clear discarded arrays best effort, reject zero/invalid read progress. Oversize stops at 64 KiB plus one byte, independently of Content-Length. Keep 4 KiB maximum read size, 5s socket timeouts, 15s cooperative exchange budget and network revalidation, redirect policy, single POST and independent verification unchanged. Eight JVM regression tests. This reduces per-chunk copy work; does not establish lower elapsed time or PSS. Compare same devices and gateway fixture at 1/4/8/32/64 KiB, oversized and slow-drip responses, login/status/logout, exact evidence and cancellation; record median/p95 and allocation traces. No device results yet. Next 24C camera/audio/image performance.

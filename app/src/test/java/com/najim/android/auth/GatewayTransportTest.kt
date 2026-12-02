@@ -296,4 +296,19 @@ class GatewayTransportTest {
         assertEquals(ExchangeResult.UnsupportedEndpoint, unapproved.readCallbackStatus(wifi))
         assertEquals(ExchangeResult.UnsupportedEndpoint, unapproved.submitCallback(wifi, request))
     }
+
+    @Test fun oversizedErrorResponseDoesNotBecomeVoucherRejection() {
+        val connection = FakeConnection(403, response = ByteArray(GatewayTransport.MAX_RESPONSE_BYTES + 1))
+        assertEquals(ExchangeResult.ResponseTooLarge, transport(connection).submit(wifi, request))
+        assertTrue(connection.closed)
+    }
+
+    @Test fun exactBoundaryErrorBodyIsPreservedForIndependentClassification() {
+        val bytes = ByteArray(4096) { (it % 251).toByte() }
+        val connection = FakeConnection(403, response = bytes)
+        val result = transport(connection).submit(wifi, request) as ExchangeResult.Received
+        assertEquals(403, result.statusCode)
+        assertArrayEquals(bytes, result.body)
+        assertTrue(connection.closed)
+    }
 }
