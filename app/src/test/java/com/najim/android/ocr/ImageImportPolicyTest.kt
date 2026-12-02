@@ -70,4 +70,75 @@ class ImageImportPolicyTest {
         }
         assertNull(ImageImportPolicy.readBounded(stream, cancelled = { cancelled }))
     }
+
+    @Test fun exactBytesAcrossGrowthBoundariesAndNonPowerOfTwoLimit() {
+        for (size in listOf(1, 8191, 8192, 8193, 16384, 16385, 20003)) {
+            val expected = ByteArray(size) { (it % 251).toByte() }
+            assertArrayEquals(expected, ImageImportPolicy.readBounded(ByteArrayInputStream(expected), 20003))
+        }
+    }
+
+    @Test fun shortReadsIgnoreAvailableAndPreserveBytes() {
+        val expected = ByteArray(17001) { (it % 253).toByte() }
+        val stream = object : ByteArrayInputStream(expected) {
+            override fun available() = 0
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(len, 13))
+        }
+        assertArrayEquals(expected, ImageImportPolicy.readBounded(stream))
+    }
+
+    @Test fun oversizedImageConsumesOnlyOneByteBeyondLimit() {
+        val stream = ByteArrayInputStream(ByteArray(16384 + 100))
+        assertNull(ImageImportPolicy.readBounded(stream, 16384))
+        assertEquals(99, stream.available())
+    }
+
+    @Test fun abandonedBuffersAreClearedAndReadSizeRemainsBounded() {
+        val expected = ByteArray(32768) { 7 }
+        val buffers = mutableListOf<ByteArray>()
+        val stream = object : ByteArrayInputStream(expected) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                assertTrue(len <= 8192)
+                if (buffers.none { it === b }) buffers.add(b)
+                return super.read(b, off, len)
+            }
+        }
+        val result = requireNotNull(ImageImportPolicy.readBounded(stream))
+        assertArrayEquals(expected, result)
+        assertTrue(buffers.any { it === result })
+        assertTrue(buffers.filterNot { it === result }.all { bytes -> bytes.all { it == 0.toByte() } })
+    }
+
+    @Test fun cancelledProbeClearsAllPartialImageBytes() {
+        var cancelled = false
+        val buffers = mutableListOf<ByteArray>()
+        val stream = object : ByteArrayInputStream(ByteArray(8193) { 9 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                buffers.add(b)
+                val result = super.read(b, off, len)
+                if (len == 1) cancelled = true
+                return result
+            }
+        }
+        assertNull(ImageImportPolicy.readBounded(stream, cancelled = { cancelled }))
+        assertEquals(2, buffers.size)
+        assertTrue(buffers.all { bytes -> bytes.all { it == 0.toByte() } })
+    }
+
+    @Test fun impossibleReadCountsFailAndClearBuffer() {
+        for (invalid in listOf(-2, 8193)) {
+            var observed: ByteArray? = null
+            val stream = object : InputStream() {
+                override fun read(): Int = error("unexpected single byte method")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    observed = b
+                    b[off] = 9
+                    return invalid
+                }
+            }
+            assertThrows(IOException::class.java) { ImageImportPolicy.readBounded(stream) }
+            assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+        }
+    }
 }

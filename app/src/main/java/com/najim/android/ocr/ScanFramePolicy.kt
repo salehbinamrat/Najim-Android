@@ -7,5 +7,5 @@ internal object ScanFramePolicy {
 
     fun accepts(width: Int, height: Int, rotation: Int): Boolean =
         width in 1..MAX_SIDE && height in 1..MAX_SIDE && width.toLong() * height <= MAX_PIXELS &&
-            rotation in setOf(0, 90, 180, 270)
+            (rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270)
 }

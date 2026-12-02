@@ -267,3 +267,7 @@ Combined the exact-size ciphertext reader and five regression tests from PR73 in
 
 ## Phase 24B — gateway response allocation and boundary audit
 PR72 passed 46922443322 and merged 8eed79c26b3862ca3b75b70803b19d4a6dfea9f9. Read gateway responses directly into bounded growth buffers, verify actual EOF, reject oversized or zero-progress bodies, wipe discarded scratch arrays best effort. Eight JVM tests; request count, timeouts, network checks and login proof unchanged. No new permissions/dependencies/router change. Physical gateway latency and allocation measurements pending. Next 24C camera/audio performance.
+
+
+## Phase 24C — gallery allocation and audio resource audit
+PR74 passed 46932519261 and merged 0f14acf8f68fc6d48070e4b9ae38898c9d3f03c7. Bounded direct image reads, clear abandoned buffers, safe rejected frame cleanup, release idle tone resource. Six JVM regression tests. Existing image limits, OCR/QR model and frame interval retained; no measured speed/accuracy improvement yet. Next 24D package size and compatibility.
