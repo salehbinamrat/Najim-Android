@@ -16,6 +16,8 @@ def manifest(extra="", components="", backup="false"):
                          '<uses-feature android:name="android.hardware.camera" android:required="false"/>' +
                          '<uses-feature android:name="android.hardware.camera.any" android:required="false"/>' +
                          f'<application android:allowBackup="{backup}" android:icon="@mipmap/ic_launcher" '
+                         'android:fullBackupContent="@xml/backup_exclusions" '
+                         'android:dataExtractionRules="@xml/data_extraction_exclusions" '
                          'android:roundIcon="@mipmap/ic_launcher">'
                          '<activity android:name=".MainActivity" android:exported="true">'
                          '<intent-filter><action android:name="android.intent.action.MAIN"/>'
@@ -194,3 +196,14 @@ class AuditTest(unittest.TestCase):
         self.assertIn("Shared UID is not permitted", errors)
         self.assertIn("Custom backup agent is not permitted", errors)
         self.assertIn("Unreviewed application task affinity", errors)
+
+
+    def test_packaged_backup_rule_references_required(self):
+        root = manifest()
+        app = root.find("application")
+        ns = "{http://schemas.android.com/apk/res/android}"
+        app.attrib.pop(ns + "fullBackupContent")
+        app.set(ns + "dataExtractionRules", "@null")
+        _, errors = inspect_manifest(root)
+        self.assertIn("Missing explicit backup rule reference: fullBackupContent", errors)
+        self.assertIn("Missing explicit backup rule reference: dataExtractionRules", errors)
