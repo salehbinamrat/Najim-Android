@@ -261,3 +261,5 @@ PR70 passed 46914167969 and merged ffea9a330daeb5c5281fe3e53f1d2a4fbeb99e2b. Rec
 
 ## Phase 24A — startup I/O and bounded storage resources
 PR71 passed 46918655783 and merged 2dcf0d30b16c996482a9c57e580921557eebd227. Move vault directory resolution to serialized worker, skip obsolete queued settings startup reads, bound storage worker to one running plus four queued tasks and retain explicit rejection/accepted write ordering. Four JVM tests. No new dependency, permission, schema or router change. Actual startup/PSS measurements pending. Next 24B gateway performance.
+
+Combined the exact-size ciphertext reader and five regression tests from PR73 into PR72, retaining the original four-task queue and obsolete startup-read handling. Nine new tests total. Only PR72 is the canonical merge candidate.
