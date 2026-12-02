@@ -61,32 +61,53 @@ dependencies {
 }
 
 
-// CI-only inventory: selected module versions, including transitive dependencies.
-// Does not add any library or change packaged application code.
+// CI-only inventory: selected Maven versions in runtime/test and buildscript graphs.
+// Does not change resolution or packaged code.
 tasks.register("writeDependencyInventory") {
-    val report = layout.buildDirectory.file("reports/dependency-audit/components.tsv")
-    outputs.file(report)
+    val directory = layout.buildDirectory.dir("reports/dependency-audit")
+    outputs.dir(directory)
     outputs.upToDateWhen { false }
     doLast {
         val components = sortedSetOf<String>()
+        val scoped = sortedSetOf<String>()
+        fun collect(scope: String, configuration: org.gradle.api.artifacts.Configuration): Int {
+            val graph = configuration.incoming.resolutionResult
+            check(graph.allDependencies.none {
+                it is org.gradle.api.artifacts.result.UnresolvedDependencyResult
+            }) { "Unresolved dependencies in " + scope }
+            val selected = sortedSetOf<String>()
+            graph.allComponents.forEach { component ->
+                val id = component.id
+                when (id) {
+                    is org.gradle.api.artifacts.component.ModuleComponentIdentifier ->
+                        selected.add(id.group + ":" + id.module + "\t" + id.version)
+                    is org.gradle.api.artifacts.component.ProjectComponentIdentifier -> Unit
+                    else -> error("Unreviewed component identity in " + scope)
+                }
+            }
+            selected.forEach {
+                components.add(it)
+                scoped.add(scope + "\t" + it)
+            }
+            return selected.size
+        }
         val variants = listOf("fullArm32", "fullArm64", "liteArm32", "liteArm64")
         val names = variants.flatMap { variant ->
             listOf(variant + "DebugRuntimeClasspath", variant + "ReleaseRuntimeClasspath",
                 variant + "DebugUnitTestRuntimeClasspath", variant + "ReleaseUnitTestRuntimeClasspath")
         }
         for (name in names) {
-            val graph = configurations.getByName(name).incoming.resolutionResult
-            check(graph.allDependencies.none {
-                it is org.gradle.api.artifacts.result.UnresolvedDependencyResult
-            }) { "Unresolved dependencies in " + name }
-            graph.allComponents.forEach { component ->
-                val id = component.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
-                if (id != null) components.add(id.group + ":" + id.module + "\t" + id.version)
-            }
+            check(collect(name, configurations.getByName(name)) > 0) { "Empty graph: " + name }
         }
-        check(components.isNotEmpty()) { "Empty dependency inventory" }
-        val output = report.get().asFile
-        output.parentFile.mkdirs()
-        output.writeText(components.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        // Plugin DSL dependencies of the root project (AGP/Kotlin/Compose) are
+        // resolved on its buildscript classpath. A child classpath can be empty.
+        check(collect("rootBuildscript", rootProject.buildscript.configurations.getByName("classpath")) > 0) {
+            "Empty root buildscript graph"
+        }
+        collect("appBuildscript", buildscript.configurations.getByName("classpath"))
+        val output = directory.get().asFile
+        output.mkdirs()
+        output.resolve("components.tsv").writeText(components.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        output.resolve("scopes.tsv").writeText(scoped.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
     }
 }

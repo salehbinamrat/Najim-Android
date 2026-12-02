@@ -49,3 +49,7 @@ Original burgundy (#761C40) and white star/Wi-Fi vector launcher icon, shared ac
 
 ## Phase 24D — package size and compatibility gate
 Report actual APK size and hash and category breakdown per edition/ABI in apk-audit/debug/size-budget.json and apk-audit/release/size-budget.json. The release job enforces provisional per-mode budgets before uploads and retains diagnostics on failure. ELF audit also checks load segment bounds and offset/virtual-address congruence. Existing alignment, signature and manifest gates remain. No production signing or R8 change. A size gate pass is not device compatibility or installed-size evidence. Baseline and ceiling rationale in PERFORMANCE.md.
+
+
+## Phase 25D — build dependency security gate
+Core inventories runtime/test and root/app buildscript Maven coordinates, emits scopes.tsv and scans the union via OSV. Root buildscript and each runtime/test graph must be nonempty; malformed or incomplete OSV evidence blocks approval. Build tool findings must be investigated before merge. No lockfile or verification metadata is generated or trusted automatically; dependency checksums, Gradle distribution and remaining supply-chain provenance are still release work.

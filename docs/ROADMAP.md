@@ -290,3 +290,7 @@ PR77 passed 46960446010 and merged 71fb997997a2a153f82a9f9ec285a9980e520e45. Rev
 
 ## Phase 25C — storage and backup privacy
 PR78 passed 46965340678 and merged e89b94455fc9b2388c412ae8e24b19b97c411256. Explicit legacy backup and API31+ cloud/device-transfer exclusions complement existing no-backup encrypted vault. Six Python regression checks for source policy and packaged manifest references. No schema/key/permission change; actual device transfer and backup enforcement pending. Next 25D dependency and supply-chain review.
+
+
+## Phase 25D — supply-chain evidence
+PR79 passed 46980536047 and merged 0c505025c919df65aee1d3e9a3d2799e73708560. Expand Maven advisory inventory to root/app buildscript classpaths and per-scope evidence, fail closed on incomplete/malformed OSV responses and stale reports; eight Python tests. No dependency upgrades or repository changes. Locking/checksum/provenance and native/action coverage remain open. Next 25E security evidence review after CI passes.
