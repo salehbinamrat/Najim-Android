@@ -318,4 +318,24 @@ class SessionRefreshControllerTest {
         }
     }
 
+
+    @Test fun oldClearCannotCancelNewReadOrClearNewSnapshot() {
+        val f = Fixture()
+        assertTrue(f.controller.refresh(wifi, false, false))
+        val oldRead = f.controller.clearAction()
+        f.finish()
+        val oldSnapshot = f.controller.clearAction()
+        assertTrue(f.controller.refresh(wifi, false, false))
+        oldRead()
+        oldSnapshot()
+        assertEquals(SessionViewState.Loading, f.states.last())
+        f.finish()
+        oldRead()
+        oldSnapshot()
+        assertTrue(f.states.last() is SessionViewState.Snapshot)
+        f.controller.clearAction().invoke()
+        assertEquals(SessionViewState.Idle, f.states.last())
+        assertEquals(2, f.calls)
+    }
+
 }

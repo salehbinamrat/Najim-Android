@@ -135,6 +135,17 @@ internal class SessionRefreshController(
             (pendingAutomatic != null && pendingAutomatic != network)) invalidate()
     }
 
+    /** A delayed clear/cancel must not affect a newer read or snapshot. */
+    fun clearAction(): () -> Unit {
+        val expectedToken = token
+        val expectedSnapshot = snapshot
+        val expectedNetwork = selected
+        return {
+            if (!disposed && token === expectedToken && snapshot === expectedSnapshot &&
+                selected == expectedNetwork) invalidate()
+        }
+    }
+
     fun invalidate() {
         pendingAutomatic = null
         snapshot = null

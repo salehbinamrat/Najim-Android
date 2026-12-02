@@ -69,6 +69,12 @@ internal class LoginAttemptController(
         return true
     }
 
+    /** Bound to the attempt visible when the cancellation action was created. */
+    fun cancellationAction(): () -> Unit {
+        val expected = token
+        return { if (expected != null && token === expected && !disposed) cancel() }
+    }
+
     fun cancel() {
         val attempt = token ?: return
         if (attempt.compareAndSet(false, true) && !disposed) publish(LoginAttemptState.Cancelling)

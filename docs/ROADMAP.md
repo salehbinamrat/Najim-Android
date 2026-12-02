@@ -253,3 +253,7 @@ PR68 passed 46644875932 and merged ad85e22c9dc7a806a66035daeee4a7e47cc8f8ce. Rep
 
 ## Phase 23C — responsive Arabic UI
 PR69 passed 46698994273 and merged f17770be1576c87366533922b9dc7f0ff1ae5263. Adaptive navigation and paired action layouts, clearer headings/selection semantics, bidi input direction, full-width session actions and disabled network refresh during conflicting operation. Four JVM layout tests. Existing theme and functionality preserved. No measured rendering/performance or physical accessibility evidence yet. Next 23D integration and lifecycle audit.
+
+
+## Phase 23D — current-state action and cancellation audit
+PR70 passed 46914167969 and merged ffea9a330daeb5c5281fe3e53f1d2a4fbeb99e2b. Recompute interactive foreground/network/form lifetime and conflicts at dispatch, bind cancel/clear to current rendered work, preserve offline scanning and own-operation exits. Seven JVM tests. Existing automatic discovery and transport behavior unchanged; device UI integration not yet proven. Next Phase 24 performance and compatibility.

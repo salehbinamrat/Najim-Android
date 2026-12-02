@@ -57,3 +57,7 @@ On authorized isolated test devices, verify stale selection after intervening sa
 
 ## Phase 23C — adaptive UI acceptance (pending)
 Check four destinations, selected contrast, no clipped action labels, RTL reading order and headings in light/dark/system modes on 320/360/600dp content widths, font scales 1.0/1.3/2.0, portrait/landscape, keyboard visible and screen reader navigation. Verify adaptive saved-card and language actions preserve selection, dialogs and cancellation. Inspect actual credential direction without exposing real card values. Confirm network refresh disabled during conflicting operations but cancel remains available. JVM layout thresholds are not screenshot or TalkBack evidence. All physical checks pending.
+
+
+## Phase 23D — integration acceptance (pending)
+Exercise rapid repeated taps, old cancellation callbacks after a new attempt, gallery confirmation/cancel during picker return, offline voice and scan, network A–B–A, pause/resume, conflicting login/status/profile/voice actions and refresh. Verify no stale action can launch a conflicting request or clear newer status, no credential replay, and current-operation cancellation remains available. Actual Compose and Android lifecycle evidence pending.

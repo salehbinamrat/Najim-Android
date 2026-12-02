@@ -27,6 +27,7 @@ import com.najim.android.network.DiscoveryState
 import com.najim.android.network.WifiDiscovery
 import com.najim.android.network.NetworkActionScope
 import com.najim.android.ui.FoundationScreen
+import com.najim.android.ui.InteractiveActionPolicy
 import com.najim.android.ui.NajimTheme
 import com.najim.android.storage.AndroidVault
 import com.najim.android.storage.ProfileController
@@ -176,31 +177,36 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     key(inputGeneration.value) {
                         val scope = NetworkActionScope(discoveryState.value, inputGeneration.value)
+                        val cancelRenderedLogin = attempts.cancellationAction()
+                        val clearRenderedSession = session.clearAction()
+                        val renderedSession = sessionState.value
                         FoundationScreen(scope.network, {
-                            val before = discoveryState.value
-                            discovery.refresh()
-                            if (before == discoveryState.value) refreshInitialSession()
+                            if (actionPolicy(scope).localIdle) {
+                                val before = discoveryState.value
+                                discovery.refresh()
+                                if (before == discoveryState.value) refreshInitialSession()
+                            }
                         }, attemptState.value,
                             lifecycleOwner = this@MainActivity,
                             appearance = settingsState.value.appearance,
                             appearanceReady = settingsState.value.appearanceReady,
                             appearanceSaving = settingsState.value.appearanceSaving,
                             appearanceFailed = settingsState.value.appearanceFailed,
-                            changeAppearance = settings::changeAppearance,
+                            changeAppearance = { if (actionPolicy(scope).localIdle) settings.changeAppearance(it) },
                             feedbackEnabled = settingsState.value.feedbackEnabled,
                             feedbackReady = settingsState.value.feedbackReady,
                             feedbackSaving = settingsState.value.feedbackSaving,
                             feedbackFailed = settingsState.value.feedbackFailed,
-                            changeFeedback = settings::changeFeedback,
+                            changeFeedback = { if (actionPolicy(scope).localIdle) settings.changeFeedback(it) },
                             speechEnabled = settingsState.value.speechEnabled,
                             speechAvailable = speechAvailable.value,
                             speechSaving = settingsState.value.speechSaving,
                             speechFailed = settingsState.value.speechFailed,
-                            changeSpeech = settings::changeSpeech,
+                            changeSpeech = { if (actionPolicy(scope).localIdle) settings.changeSpeech(it) },
                             readSessionAloud = { expected ->
                                 val active = expected.status as? com.najim.android.auth.SessionStatus.Active
-                                if (resumed && acceptsNetworkAction(scope) && guidance.mayOutput() &&
-                                    sessionState.value === expected && active != null && !session.busy) {
+                                if (actionPolicy(scope).networkIdle &&
+                                    sessionState.value === expected && active != null) {
                                     tonePlayer.stop()
                                     if (!speechAvailable.value) {
                                         // Initialization never queues sensitive session metrics.
@@ -212,7 +218,7 @@ class MainActivity : ComponentActivity() {
                             },
                             silenceAudio = { tonePlayer.stop(); speechPlayer.silence() },
                             beginVoiceCapture = { cancel ->
-                                if (!acceptsScanAction(scope)) null
+                                if (!actionPolicy(scope).localIdle) null
                                 else guidance.beginCapture(cancel)?.also {
                                     tonePlayer.stop()
                                     speechPlayer.silence()
@@ -220,42 +226,36 @@ class MainActivity : ComponentActivity() {
                             },
                             endVoiceCapture = guidance::endCapture,
                             scanAccepted = {
-                                if (!acceptsScanAction(scope)) false
+                                if (!actionPolicy(scope).localIdle) false
                                 else {
                                     guidance.emit(SpeechCue.SCAN_ACCEPTED)
                                     true
                                 }
                             },
                             profileState = profileState.value,
-                            refreshProfiles = { profiles.refresh() },
+                            refreshProfiles = { actionPolicy(scope).localIdle && profiles.refresh() },
                             createProfile = { name ->
-                                if (!acceptsNetworkAction(scope)) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else profiles.create(scope.network, name)
                             },
                             setRetention = { profile, mode ->
-                                if (!acceptsNetworkAction(scope) || session.busy || attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling || galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else profiles.setRetention(scope.network, profile, mode)
                             },
                             loadCard = { profile, card, fill ->
-                                if (!acceptsNetworkAction(scope) || session.busy || attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling || galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else profiles.loadCard(scope.network, profile, card) { record ->
-                                    if (acceptsNetworkAction(scope)) fill(record)
+                                    if (actionPolicy(scope).networkIdle) fill(record)
                                 }
                             },
                             deleteCard = { profile, card ->
-                                if (!acceptsNetworkAction(scope) || session.busy || attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling || galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else profiles.deleteCard(scope.network, profile, card)
                             },
                             sessionState = sessionState.value,
                             sessionForeground = resumed,
                             pollSession = { expected ->
-                                if (!resumed || !acceptsNetworkAction(scope) || profiles.busy ||
-                                    attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling ||
-                                    galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else session.refreshPeriodic(scope.network, expected)
                             },
                             statusDiagnostics = statusDiagnostics.value,
@@ -269,36 +269,30 @@ class MainActivity : ComponentActivity() {
                                     reports === statusDiagnostics.value
                             },
                             refreshSession = { legacy, consent ->
-                                if (!resumed || !acceptsNetworkAction(scope) ||
-                                    attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling ||
-                                    galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else session.refresh(scope.network, legacy, consent)
                             }, clearSession = {
-                                if (resumed && scope.permits(discoveryState.value, inputGeneration.value, started))
-                                    session.invalidate()
+                                if (actionPolicy(scope).clearSession && sessionState.value === renderedSession)
+                                    clearRenderedSession()
                             },
                             logoutSession = { expected, consent ->
-                                if (!resumed || !acceptsNetworkAction(scope) ||
-                                    attemptState.value == LoginAttemptState.Running ||
-                                    attemptState.value == LoginAttemptState.Cancelling ||
-                                    galleryState.value != GalleryState.Idle) false
+                                if (!actionPolicy(scope).networkIdle) false
                                 else session.logout(scope.network, expected, consent)
                             },
                             galleryState = galleryState.value,
                             chooseImage = { mode ->
-                                if (acceptsScanAction(scope) && gallery.beginPicker(mode)) {
+                                if (actionPolicy(scope).localIdle && gallery.beginPicker(mode)) {
                                     galleryNetwork = scope.network
                                     try { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                                     catch (_: RuntimeException) { gallery.pickerResult(null) }
                                 }
                             }, confirmImage = { expected ->
-                                if (acceptsScanAction(scope)) gallery.confirm(expected) else null
+                                if (actionPolicy(scope).confirmImage) gallery.confirm(expected) else null
                             }, cancelImage = {
-                                if (acceptsScanAction(scope)) gallery.cancel()
+                                if (actionPolicy(scope).cancelImage) gallery.cancel()
                             },
                             startLogin = { user, password, mode, consent, saveChoice ->
-                                if (!resumed || !acceptsNetworkAction(scope) || session.busy || profiles.busy ||
+                                if (!actionPolicy(scope).networkIdle ||
                                     (saveChoice != null && !profiles.accepts(saveChoice.profile))) false
                                 else {
                                     session.invalidate()
@@ -307,19 +301,19 @@ class MainActivity : ComponentActivity() {
                                         if (!it) attemptHttpApproved = false
                                     }
                                 }
-                            }, cancelLogin = attempts::cancel)
+                            }, cancelLogin = {
+                                if (actionPolicy(scope).cancelLogin) cancelRenderedLogin()
+                            })
                     }
                 }
             }
         }
     }
 
-    // Scanning itself is local and must also work without a Wi-Fi gateway.
-    private fun acceptsScanAction(scope: NetworkActionScope): Boolean =
-        started && resumed && scope.sameLifetime(discoveryState.value, inputGeneration.value)
-
-    private fun acceptsNetworkAction(scope: NetworkActionScope): Boolean =
-        scope.permits(discoveryState.value, inputGeneration.value, started)
+    // Evaluate live owner state at invocation. Offline local actions remain supported.
+    private fun actionPolicy(scope: NetworkActionScope) = InteractiveActionPolicy(
+        scope, discoveryState.value, inputGeneration.value, started && resumed && !isDestroyed,
+        attemptState.value, sessionState.value, profiles.busy, !guidance.mayOutput(), galleryState.value)
 
     private fun syncGuidance() {
         val state = settingsState.value
