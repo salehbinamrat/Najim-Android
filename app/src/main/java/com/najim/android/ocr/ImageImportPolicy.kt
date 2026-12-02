@@ -54,6 +54,23 @@ internal object ImageImportPolicy {
         }
     }
 
+    /** Own and close the provider stream before transferring the image bytes.
+     * A close failure or cancellation after EOF must not abandon a completed buffer.
+     */
+    fun readAndClose(stream: InputStream, limit: Int = MAX_BYTES,
+                     cancelled: () -> Boolean = { false }): ByteArray? {
+        var bytes: ByteArray? = null
+        var transferred = false
+        try {
+            stream.use { bytes = readBounded(it, limit, cancelled) }
+            if (cancelled()) return null
+            transferred = true
+            return bytes
+        } finally {
+            if (!transferred) bytes?.fill(0)
+        }
+    }
+
     /** Power-of-two sample size with conservative ceiling dimensions. */
     fun sampleSize(width: Int, height: Int): Int? {
         if (width <= 0 || height <= 0 || width > 20_000 || height > 20_000 ||

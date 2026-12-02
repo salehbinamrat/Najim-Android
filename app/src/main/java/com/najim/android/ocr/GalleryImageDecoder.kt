@@ -15,7 +15,7 @@ internal object GalleryImageDecoder {
     fun decode(resolver: ContentResolver, uri: Uri, cancelled: () -> Boolean = { false }): Decoded? {
         if (cancelled() || uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         val bytes = try {
-            resolver.openInputStream(uri)?.use { ImageImportPolicy.readBounded(it, cancelled = cancelled) }
+            resolver.openInputStream(uri)?.let { ImageImportPolicy.readAndClose(it, cancelled = cancelled) }
         } catch (_: IOException) { null } catch (_: RuntimeException) { null } ?: return null
         try {
             if (cancelled()) return null

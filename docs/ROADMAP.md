@@ -271,3 +271,6 @@ PR72 passed 46922443322 and merged 8eed79c26b3862ca3b75b70803b19d4a6dfea9f9. Rea
 
 ## Phase 24C — gallery allocation and audio resource audit
 PR74 passed 46932519261 and merged 0f14acf8f68fc6d48070e4b9ae38898c9d3f03c7. Bounded direct image reads, clear abandoned buffers, safe rejected frame cleanup, release idle tone resource. Six JVM regression tests. Existing image limits, OCR/QR model and frame interval retained; no measured speed/accuracy improvement yet. Next 24D package size and compatibility.
+
+
+Phase 24C follow-up: provider stream ownership and completed-buffer cleanup on close failure or cancellation; four additional regression tests. No workflow weakening or change to image limits. Require both jobs on the updated head before phase 24D.

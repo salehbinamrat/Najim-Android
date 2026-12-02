@@ -141,4 +141,57 @@ class ImageImportPolicyTest {
             assertTrue(requireNotNull(observed).all { it == 0.toByte() })
         }
     }
+
+    @Test fun closeFailureClearsCompletedImageBuffer() {
+        var observed: ByteArray? = null
+        var closed = 0
+        val stream = object : ByteArrayInputStream(ByteArray(8192) { 7 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 8192) observed = b
+                return super.read(b, off, len)
+            }
+            override fun close() {
+                closed++
+                throw IOException("provider close failed")
+            }
+        }
+        assertThrows(IOException::class.java) { ImageImportPolicy.readAndClose(stream) }
+        assertEquals(1, closed)
+        assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+    }
+
+    @Test fun cancellationDuringCloseClearsCompletedImageBuffer() {
+        var observed: ByteArray? = null
+        var cancelled = false
+        val stream = object : ByteArrayInputStream(ByteArray(8192) { 9 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 8192) observed = b
+                return super.read(b, off, len)
+            }
+            override fun close() { cancelled = true }
+        }
+        assertNull(ImageImportPolicy.readAndClose(stream, cancelled = { cancelled }))
+        assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+    }
+
+    @Test fun successfulCloseTransfersUnmodifiedImageAndClosesExactlyOnce() {
+        val expected = ByteArray(8192) { 3 }
+        var closed = 0
+        val stream = object : ByteArrayInputStream(expected) {
+            override fun close() { closed++ }
+        }
+        assertArrayEquals(expected, ImageImportPolicy.readAndClose(stream))
+        assertEquals(1, closed)
+    }
+
+    @Test fun readFailureStillClosesProviderExactlyOnce() {
+        var closed = 0
+        val stream = object : InputStream() {
+            override fun read(): Int = throw IOException("provider read failed")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException("provider read failed")
+            override fun close() { closed++ }
+        }
+        assertThrows(IOException::class.java) { ImageImportPolicy.readAndClose(stream) }
+        assertEquals(1, closed)
+    }
 }
