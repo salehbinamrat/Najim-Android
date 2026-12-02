@@ -189,12 +189,16 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; review = null; systemConfirmation = null },
-            enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_arabic)) })
-        FilterChip(selected = language == "en-US", onClick = { language = "en-US"; review = null; systemConfirmation = null },
-            enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_english)) })
-    }
+    AdaptiveActionPair(
+        first = { modifier ->
+            FilterChip(selected = language == "ar-SA", onClick = { language = "ar-SA"; review = null; systemConfirmation = null },
+                modifier = modifier, enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_arabic)) })
+        },
+        second = { modifier ->
+            FilterChip(selected = language == "en-US", onClick = { language = "en-US"; review = null; systemConfirmation = null },
+                modifier = modifier, enabled = enabled && !listening, label = { Text(stringResource(R.string.voice_english)) })
+        }
+    )
     OutlinedButton(onClick = { begin(false) }, enabled = enabled && !listening,
         modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.voice_input))

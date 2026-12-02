@@ -51,14 +51,19 @@ internal fun SavedVoucherCard(profile: NetworkProfile, cards: List<SavedVoucher>
                         LoginProtocol.HTTP_PAP -> R.string.login_http_pap
                         LoginProtocol.HTTP_CHAP -> R.string.login_http_chap
                     }))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { pendingLoad = card }, enabled = enabled,
-                            modifier = Modifier.weight(1f)) { Text(stringResource(R.string.saved_use)) }
-                        OutlinedButton(onClick = { pendingDelete = card }, enabled = enabled,
-                            modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.saved_delete), color = MaterialTheme.colorScheme.error)
+                    AdaptiveActionPair(
+                        first = { modifier ->
+                            OutlinedButton(onClick = { pendingLoad = card }, enabled = enabled,
+                                modifier = modifier) { Text(stringResource(R.string.saved_use)) }
+                        },
+                        second = { modifier ->
+                            OutlinedButton(onClick = { pendingDelete = card }, enabled = enabled,
+                                modifier = modifier) {
+                                Text(stringResource(R.string.saved_delete),
+                                    color = if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                    }
+                    )
                     }
                     }
                 }

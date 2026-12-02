@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -44,7 +46,8 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
     }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.session_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.session_title), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge)
             Button(onClick = { refresh(false, false) },
                 enabled = enabled && !busy && network is DiscoveryState.Ready,
                 modifier = Modifier.fillMaxWidth()) {
@@ -85,14 +88,15 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                         }
                         if (readFailed) Text(stringResource(R.string.speech_read_unavailable),
                             style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = { confirmLogout = true }, enabled = enabled && network is DiscoveryState.Ready) {
+                        OutlinedButton(onClick = { confirmLogout = true }, enabled = enabled && network is DiscoveryState.Ready,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.logout_action), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             }
             if (state != SessionViewState.Idle && state != SessionViewState.Cancelling && state != SessionViewState.LoggingOut) {
-                OutlinedButton(onClick = clear) {
+                OutlinedButton(onClick = clear, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(if (busy) R.string.session_cancel else R.string.session_clear))
                 }
             }
@@ -183,7 +187,8 @@ private class MetricValue(val label: Int, val value: String?)
 
 @Composable
 private fun MetricGroup(title: Int, metrics: List<MetricValue>) {
-    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(title), Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleMedium)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = AdaptiveLayout.metricColumns(maxWidth.value, LocalDensity.current.fontScale)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -5,6 +5,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
@@ -23,7 +25,7 @@ internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
                         foreground: Boolean, poll: (SessionViewState.Snapshot) -> Boolean,
                         allowDiagnosticCopy: (SessionViewState.Snapshot, List<com.najim.android.auth.GatewayDiagnostic>) -> Boolean,
                         openLogin: () -> Unit) {
-    NetworkCard(network, refreshNetwork)
+    NetworkCard(network, enabled, refreshNetwork)
     SessionCard(network, session, enabled = enabled,
         refresh = refreshSession, clear = clearSession, logout = logoutSession,
         readAloud = readSessionAloud, diagnostics = diagnostics, foreground = foreground, poll = poll,
@@ -34,10 +36,11 @@ internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
 }
 
 @Composable
-private fun NetworkCard(network: DiscoveryState, refresh: () -> Unit) {
+private fun NetworkCard(network: DiscoveryState, enabled: Boolean, refresh: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.network_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.network_title), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium)
             val message = when (network) {
                 DiscoveryState.NoWifi -> R.string.network_no_wifi
                 DiscoveryState.AmbiguousWifi -> R.string.network_ambiguous
@@ -54,7 +57,10 @@ private fun NetworkCard(network: DiscoveryState, refresh: () -> Unit) {
                 }
                 Text(stringResource(R.string.network_not_authenticated))
             }
-            OutlinedButton(onClick = refresh) { Text(stringResource(R.string.network_refresh)) }
+            OutlinedButton(onClick = refresh, enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.network_refresh))
+            }
         }
     }
 }

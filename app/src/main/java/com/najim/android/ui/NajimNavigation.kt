@@ -5,6 +5,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -19,20 +20,27 @@ internal enum class NajimSection(val label: Int) {
 @Composable
 internal fun NajimNavigation(section: NajimSection, enabled: Boolean, select: (NajimSection) -> Unit) {
     Surface(tonalElevation = 3.dp) {
-        Row(Modifier.fillMaxWidth().selectableGroup().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (item in NajimSection.entries) {
-                val active = section == item
-                TextButton(onClick = { select(item) }, enabled = enabled && !active,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active },
-                    colors = ButtonDefaults.textButtonColors(
-                        containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        disabledContainerColor = if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                        disabledContentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    ), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
-                    Text(stringResource(item.label), style = MaterialTheme.typography.labelMedium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 6.dp)) {
+            val columns = AdaptiveLayout.navigationColumns(maxWidth.value, LocalDensity.current.fontScale)
+            Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (group in NajimSection.entries.chunked(columns)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (item in group) {
+                            val active = section == item
+                            TextButton(onClick = { if (!active) select(item) }, enabled = enabled,
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active },
+                                colors = ButtonDefaults.textButtonColors(
+                                    containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                                    contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    disabledContainerColor = if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                                    disabledContentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                ), contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)) {
+                                Text(stringResource(item.label), style = MaterialTheme.typography.labelMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
+                    }
                 }
             }
         }
