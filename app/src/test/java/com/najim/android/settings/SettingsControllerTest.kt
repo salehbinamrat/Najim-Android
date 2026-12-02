@@ -157,4 +157,26 @@ class SettingsControllerTest {
         assertSame(before, f.state)
         assertTrue(f.work.isEmpty())
     }
+
+    @Test fun disposedQueuedStartupReadIsSkippedButAcceptedWriteStillFinishes() {
+        val store = Store()
+        val work = ArrayDeque<Runnable>()
+        val callbacks = ArrayDeque<() -> Unit>()
+        val first = SettingsController(store, Executor { work.addLast(it) },
+            { callbacks.addLast(it) }, { error("disposed read must not publish") })
+        first.load()
+        first.dispose()
+        work.removeFirst().run()
+        assertTrue(callbacks.isEmpty())
+        val second = SettingsController(store, Executor { work.addLast(it) },
+            { callbacks.addLast(it) }, { })
+        second.load()
+        work.removeFirst().run()
+        callbacks.removeFirst().invoke()
+        second.changeAppearance(AppearanceMode.LIGHT)
+        second.dispose()
+        work.removeFirst().run()
+        assertEquals(AppearanceMode.LIGHT, store.mode)
+        callbacks.removeFirst().invoke()
+    }
 }

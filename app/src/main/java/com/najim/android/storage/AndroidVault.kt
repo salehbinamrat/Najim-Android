@@ -15,8 +15,12 @@ import javax.crypto.SecretKey
 /** Worker thread only. Single app process, private no-backup directory, no plaintext files. */
 internal object AndroidVault {
     fun create(context: Context): VoucherVault {
-        val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "voucher-vault.v1"))
-        return VoucherVault(AtomicVaultBackend(file), AndroidVaultKeys())
+        val app = context.applicationContext
+        // Resolve the private directory only on the first serialized vault operation.
+        val backend = LazyVaultBackend {
+            AtomicVaultBackend(AtomicFile(File(app.noBackupFilesDir, "voucher-vault.v1")))
+        }
+        return VoucherVault(backend, AndroidVaultKeys())
     }
 }
 
