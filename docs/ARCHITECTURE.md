@@ -5,3 +5,7 @@ MainActivity: 488 to 406 lines (split on newline; source line count only, not an
 
 ## Next steps
 23B: consolidate screen inputs and actions; explicit transient credential state without saved-state persistence. 23C: adaptive Arabic UI and accessibility. 23D: integration and lifecycle audit. No claim of full MVVM conversion or performance improvement yet.
+
+
+## Phase 23B — transient form state and shared operation policy
+PR68 passed both jobs in 46644875932 and merged ad85e22c9dc7a806a66035daeee4a7e47cc8f8ce. Extract immutable LoginFormState and immediate redacted LoginSubmission, with synchronous approval invalidation on credential/protocol/mode edits, scan/load, navigation and submission. Preserve explicit profile selection, username normalization, exact passwords, HTTP consent and independent legacy-save approval. No saved instance state or persistent secrets. ScreenOperationState consolidates busy/voice/gallery presentation policy; controller-side scope and authorization checks remain authoritative. Disable credential/protocol editing during gallery activity; local voice panel stays enabled while its own capture is active. Nine JVM tests. Compose state remains Activity/form-lifetime scoped; this is UDF-style state extraction, not full AndroidX ViewModel migration. No new dependencies, permissions, storage schema or router changes. Actual Compose callbacks/lifecycle and device tests pending. Next 23C adaptive Arabic UI.
