@@ -274,3 +274,7 @@ PR74 passed 46932519261 and merged 0f14acf8f68fc6d48070e4b9ae38898c9d3f03c7. Bou
 
 
 Phase 24C follow-up: provider stream ownership and completed-buffer cleanup on close failure or cancellation; four additional regression tests. No workflow weakening or change to image limits. Require both jobs on the updated head before phase 24D.
+
+
+## Phase 24D — package size and native compatibility
+PR75 passed 46938380819 and merged 7029a22a971893f5a6db8ff4b51868cf120f1b00. Measure raw APK size/hash and category breakdown, enforce exact four per mode and provisional ceilings; strengthen ELF segment bounds/congruence. Seven Python regression tests. Existing ABI/16KiB/signature checks retained, no R8 or model changes. Physical measurements pending. Next Phase 25 comprehensive security audit.
