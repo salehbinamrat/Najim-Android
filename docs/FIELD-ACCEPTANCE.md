@@ -65,3 +65,7 @@ Exercise rapid repeated taps, old cancellation callbacks after a new attempt, ga
 
 ## Phase 24A — startup and storage resource acceptance (pending)
 Compare same-variant release builds on ARM32/ARM64: cold start median/p95, first usable home/status latency, idle/after-reopen PSS, empty and synthetic 1/5/100-record vault reads. Verify worker-only directory/file access, AtomicFile recovery, short/oversized/growing file rejection, and bounded serial queue on repeated recreation. Overload must surface an unavailable/failure state, never run on UI or claim save success. No device measurements performed.
+
+
+## Phase 24C — recognition/audio resource acceptance (pending)
+Compare same-device Full/Lite builds with identical synthetic JPEG/PNG and QR fixtures (including 8/12 MiB boundaries, oversized and cancelled provider streams). Measure peak PSS, decode/recognition median/p95, success/miss/false candidate counts and repeated camera/gallery lifecycle. Verify tone audible for intended duration, idle native resource release, rapid replacement, pause and microphone capture; verify rejected frame cleanup and no crash. No physical tests performed. No accuracy guarantee from JVM byte-reader tests.

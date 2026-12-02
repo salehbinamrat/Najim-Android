@@ -26,12 +26,12 @@ internal class CameraVoucherAnalyzer(
 
     override fun analyze(image: ImageProxy) {
         if (!gate.tryStart(SystemClock.elapsedRealtime())) {
-            image.close()
+            closeRejected(image)
             return
         }
         val lease = cameraFrames.acquire()
         if (lease == null) {
-            try { image.close() } finally { gate.finish() }
+            try { closeRejected(image) } finally { gate.finish() }
             return
         }
         var rotation = 0
@@ -65,6 +65,12 @@ internal class CameraVoucherAnalyzer(
             bitmap?.recycle()
             finish(lease)
         }
+    }
+
+    private fun closeRejected(image: ImageProxy) {
+        // No bitmap or shared lease belongs to this rejected frame.
+        // A provider close failure must not escape the analyzer callback.
+        try { image.close() } catch (_: RuntimeException) { }
     }
 
     private fun lighting(image: ImageProxy): FrameLighting = try {

@@ -1,6 +1,5 @@
 package com.najim.android.ocr
 
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.IOException
 
@@ -10,22 +9,66 @@ internal object ImageImportPolicy {
     const val MAX_SIDE = 2048
     private const val MAX_SOURCE_PIXELS = 100_000_000L
 
-    /** Caller closes the stream. Reject rather than truncate an oversized input. */
+    /** Caller closes the stream. Reject rather than truncate an oversized input.
+     * Do not trust provider lengths. Read directly into a bounded growing buffer;
+     * clear discarded buffers on growth, cancellation and failure (best effort).
+     */
     fun readBounded(stream: InputStream, limit: Int = MAX_BYTES, cancelled: () -> Boolean = { false }): ByteArray? {
         require(limit in 1..MAX_BYTES)
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
+        if (cancelled()) return null
+        val chunk = 8192
+        var buffer = ByteArray(minOf(chunk, limit))
+        val probe = ByteArray(1)
+        var size = 0
+        var handedOff = false
         try {
             while (true) {
                 if (cancelled()) return null
-                val count = stream.read(buffer)
-                if (cancelled()) return null
-                if (count == -1) return output.toByteArray().takeIf { it.isNotEmpty() }
-                if (count == 0) throw IOException("Empty stream read")
-                if (count > limit - output.size()) return null
-                output.write(buffer, 0, count)
+                if (size == buffer.size) {
+                    // Confirm EOF before allocating a larger array.
+                    val count = stream.read(probe, 0, 1)
+                    if (cancelled()) return null
+                    if (count == -1) {
+                        handedOff = true
+                        return buffer
+                    }
+                    if (count != 1) throw IOException("Invalid image stream read")
+                    if (size == limit) return null
+                    val previous = buffer
+                    buffer = previous.copyOf(minOf(limit, previous.size * 2))
+                    previous.fill(0)
+                    buffer[size++] = probe[0]
+                    probe.fill(0)
+                } else {
+                    val requested = minOf(chunk, buffer.size - size)
+                    val count = stream.read(buffer, size, requested)
+                    if (cancelled()) return null
+                    if (count == -1) return if (size == 0) null else buffer.copyOf(size)
+                    if (count !in 1..requested) throw IOException("Invalid image stream read")
+                    size += count
+                }
             }
-        } finally { buffer.fill(0) }
+        } finally {
+            if (!handedOff) buffer.fill(0)
+            probe.fill(0)
+        }
+    }
+
+    /** Own and close the provider stream before transferring the image bytes.
+     * A close failure or cancellation after EOF must not abandon a completed buffer.
+     */
+    fun readAndClose(stream: InputStream, limit: Int = MAX_BYTES,
+                     cancelled: () -> Boolean = { false }): ByteArray? {
+        var bytes: ByteArray? = null
+        var transferred = false
+        try {
+            stream.use { bytes = readBounded(it, limit, cancelled) }
+            if (cancelled()) return null
+            transferred = true
+            return bytes
+        } finally {
+            if (!transferred) bytes?.fill(0)
+        }
     }
 
     /** Power-of-two sample size with conservative ceiling dimensions. */
