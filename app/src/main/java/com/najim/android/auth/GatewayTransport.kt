@@ -30,7 +30,8 @@ internal class GatewayTransport(
 ) {
     fun submit(selected: DiscoveryState.Ready, request: Preparation.Ready): ExchangeResult {
         if (request.networkId != selected.networkId || request.protocol != protocol ||
-            !validEndpoint(selected, request.endpoint, "/login")) return ExchangeResult.UnsupportedEndpoint
+            !validEndpoint(selected, request.endpoint, "/login") ||
+            !validLoginBody(request.formBody)) return ExchangeResult.UnsupportedEndpoint
         return exchange(selected, request.endpoint, request.formBody)
     }
 
@@ -50,10 +51,8 @@ internal class GatewayTransport(
 
     fun submitCallback(selected: DiscoveryState.Ready, request: Preparation.Ready): ExchangeResult {
         if (request.networkId != selected.networkId ||
-            request.protocol != protocol || !validEndpoint(selected, request.endpoint, "/login"))
-            return ExchangeResult.UnsupportedEndpoint
-        if (protocol == LoginProtocol.HTTP_CHAP &&
-            !Regex("username=[^&]+&password=[0-9a-f]{32}").matches(request.formBody))
+            request.protocol != protocol || !validEndpoint(selected, request.endpoint, "/login") ||
+            !validLoginBody(request.formBody))
             return ExchangeResult.UnsupportedEndpoint
         return exchange(selected, URI(protocol.scheme, null, selected.gateway, -1,
             "/login", "var=callBack", null), request.formBody)
@@ -80,6 +79,10 @@ internal class GatewayTransport(
 
     private fun permitted() = !protocol.requiresConsent || allowInsecureHttp
 
+    // Both portal contracts require a CHAP digest, never a raw password.
+    private fun validLoginBody(body: String): Boolean =
+        protocol != LoginProtocol.HTTP_CHAP || CHAP_FORM.matches(body)
+
     private fun validEndpoint(selected: DiscoveryState.Ready, endpoint: URI, path: String): Boolean =
         permitted() && LoginRequest.isGateway(selected.gateway) && endpoint.scheme == protocol.scheme &&
             endpoint.host == selected.gateway && endpoint.rawUserInfo == null &&
@@ -88,6 +91,8 @@ internal class GatewayTransport(
 
     private fun exchange(selected: DiscoveryState.Ready, endpoint: URI, formBody: String?): ExchangeResult {
         var connection: HttpURLConnection? = null
+        var responseBody: ByteArray? = null
+        var transferred = false
         val bytes = formBody?.toByteArray(Charsets.UTF_8)
         val started = nowMillis()
         try {
@@ -113,6 +118,8 @@ internal class GatewayTransport(
             if (!stillSelected(selected)) return ExchangeResult.NetworkChanged
             checkBudget(started)
             if (bytes != null) target.outputStream.use { output ->
+                // Acquiring the output stream can block (connect/TLS).
+                if (!stillSelected(selected)) throw ExchangeCancelled()
                 checkBudget(started)
                 output.write(bytes)
             }
@@ -122,29 +129,40 @@ internal class GatewayTransport(
             if (!stillSelected(selected)) return ExchangeResult.NetworkChanged
 
             // Redirects are not followed, and their destinations are never used as login targets.
-            val body = if (status in 300..399) {
-                ByteArray(0)
+            if (status in 300..399) {
+                responseBody = ByteArray(0)
             } else {
                 val stream = if (status >= 400) target.errorStream else target.inputStream
-                val limited = stream?.use {
-                    GatewayBodyReader.read(it, MAX_RESPONSE_BYTES) { checkBudget(started) }
-                } ?: if (stream == null) ByteArray(0) else null
-                limited ?: return ExchangeResult.ResponseTooLarge
+                if (stream == null) responseBody = ByteArray(0)
+                else stream.use {
+                    // Retain ownership before close(), which can itself fail.
+                    responseBody = GatewayBodyReader.read(it, MAX_RESPONSE_BYTES) { checkBudget(started) }
+                }
+                if (responseBody == null) return ExchangeResult.ResponseTooLarge
             }
             checkBudget(started)
             if (!stillSelected(selected)) return ExchangeResult.NetworkChanged
             val location = target.getHeaderField("Location")
             checkBudget(started)
-            return ExchangeResult.Received(status, body, location)
+            // Complete connection cleanup before handing off any portal evidence.
+            connection = null
+            target.disconnect()
+            if (!stillSelected(selected)) return ExchangeResult.NetworkChanged
+            checkBudget(started)
+            val result = ExchangeResult.Received(status, requireNotNull(responseBody), location)
+            transferred = true
+            return result
         } catch (_: ExchangeCancelled) {
             return ExchangeResult.NetworkChanged
         } catch (_: IOException) {
             return ExchangeResult.TransportFailure
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+            // Platform/provider failures must not escape or trigger another POST.
             return ExchangeResult.TransportFailure
         } finally {
             bytes?.fill(0)
-            connection?.disconnect()
+            if (!transferred) responseBody?.fill(0)
+            try { connection?.disconnect() } catch (_: RuntimeException) { }
         }
     }
 
@@ -158,6 +176,7 @@ internal class GatewayTransport(
     }
 
     companion object {
+        private val CHAP_FORM = Regex("username=[^&]+&password=[0-9a-f]{32}")
         const val MAX_RESPONSE_BYTES = 64 * 1024
         const val EXCHANGE_BUDGET_MS = 15_000L
     }
