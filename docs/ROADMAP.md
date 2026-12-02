@@ -278,3 +278,7 @@ Phase 24C follow-up: provider stream ownership and completed-buffer cleanup on c
 
 ## Phase 24D — package size and native compatibility
 PR75 passed 46938380819 and merged 7029a22a971893f5a6db8ff4b51868cf120f1b00. Measure raw APK size/hash and category breakdown, enforce exact four per mode and provisional ceilings; strengthen ELF segment bounds/congruence. Seven Python regression tests. Existing ABI/16KiB/signature checks retained, no R8 or model changes. Physical measurements pending. Next Phase 25 comprehensive security audit.
+
+
+## Phase 25A — MASVS-oriented manifest security audit
+PR76 passed 46952629078 and merged 2b6c7428b862d3244c985ed6fc0c336f63af9811. Packaged manifest permission allowlist, signature-scoped internal receiver permission, exact launcher filter, exported receiver protection, optional camera hardware and backup/shared UID/task affinity checks. Seven Python regression tests. No application runtime/permission/dependency change. Static controls are not MASVS certification. Next 25B network/authentication review after successful CI.

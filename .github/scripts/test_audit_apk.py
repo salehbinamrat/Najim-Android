@@ -13,9 +13,13 @@ def manifest(extra="", components="", backup="false"):
     return ET.fromstring('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
                          'package="com.najim.android">' + permissions + extra +
                          '<uses-feature android:name="android.hardware.microphone" android:required="false"/>' +
+                         '<uses-feature android:name="android.hardware.camera" android:required="false"/>' +
+                         '<uses-feature android:name="android.hardware.camera.any" android:required="false"/>' +
                          f'<application android:allowBackup="{backup}" android:icon="@mipmap/ic_launcher" '
                          'android:roundIcon="@mipmap/ic_launcher">'
-                         '<activity android:name=".MainActivity" android:exported="true"/>'
+                         '<activity android:name=".MainActivity" android:exported="true">'
+                         '<intent-filter><action android:name="android.intent.action.MAIN"/>'
+                         '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>'
                          + components + '</application></manifest>')
 
 
@@ -126,3 +130,67 @@ class AuditTest(unittest.TestCase):
         struct.pack_into("<Q", data, 64 + 16, 1)
         with self.assertRaisesRegex(ValueError, "congruence"):
             elf_info(data, "arm64-v8a")
+
+
+    def test_unreviewed_permission_fails_even_outside_denylist(self):
+        _, errors = inspect_manifest(manifest(extra=
+            '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>'))
+        self.assertEqual(["Unreviewed permission: android.permission.BLUETOOTH_CONNECT"], errors)
+
+    def test_internal_receiver_permission_requires_signature_declaration(self):
+        name = "com.najim.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        requested = f'<uses-permission android:name="{name}"/>'
+        for level in ("signature", "0x00000002"):
+            _, errors = inspect_manifest(manifest(extra=requested +
+                f'<permission android:name="{name}" android:protectionLevel="{level}"/>'))
+            self.assertEqual([], errors)
+        for declaration in ("", f'<permission android:name="{name}" android:protectionLevel="normal"/>'):
+            _, errors = inspect_manifest(manifest(extra=requested + declaration))
+            self.assertTrue(any("signature" in error for error in errors))
+
+    def test_unknown_custom_permission_is_rejected(self):
+        _, errors = inspect_manifest(manifest(extra=
+            '<permission android:name="com.najim.android.UNKNOWN" android:protectionLevel="signature"/>'))
+        self.assertTrue(any("Unreviewed custom permission" in error for error in errors))
+
+    def test_launcher_deep_link_or_missing_export_rejected(self):
+        root = manifest()
+        launcher = root.find("application/activity")
+        ns = "{http://schemas.android.com/apk/res/android}"
+        ET.SubElement(launcher.find("intent-filter"), "data", {ns + "scheme": "najim"})
+        _, errors = inspect_manifest(root)
+        self.assertIn("Launcher must expose only MAIN/LAUNCHER", errors)
+        launcher.find("intent-filter").remove(launcher.find("intent-filter/data"))
+        launcher.set(ns + "exported", "false")
+        _, errors = inspect_manifest(root)
+        self.assertIn("Launcher must expose only MAIN/LAUNCHER", errors)
+
+    def test_duplicate_launcher_and_unprotected_profile_receiver_rejected(self):
+        root = manifest(components=
+            '<receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" android:exported="true"/>')
+        app = root.find("application")
+        app.append(ET.fromstring(ET.tostring(app.find("activity"))))
+        _, errors = inspect_manifest(root)
+        self.assertIn("Expected exactly one MainActivity launcher", errors)
+        self.assertTrue(any("Unreviewed exported component" in error for error in errors))
+
+    def test_camera_hardware_must_remain_optional(self):
+        root = manifest()
+        ns = "{http://schemas.android.com/apk/res/android}"
+        for node in root.findall("uses-feature"):
+            if node.get(ns + "name") == "android.hardware.camera":
+                node.set(ns + "required", "true")
+        _, errors = inspect_manifest(root)
+        self.assertIn("android.hardware.camera must be optional", errors)
+
+    def test_backup_agent_shared_uid_and_custom_task_affinity_blocked(self):
+        root = manifest()
+        ns = "{http://schemas.android.com/apk/res/android}"
+        root.set(ns + "sharedUserId", "com.najim.shared")
+        app = root.find("application")
+        app.set(ns + "backupAgent", ".Agent")
+        app.set(ns + "taskAffinity", "com.other")
+        _, errors = inspect_manifest(root)
+        self.assertIn("Shared UID is not permitted", errors)
+        self.assertIn("Custom backup agent is not permitted", errors)
+        self.assertIn("Unreviewed application task affinity", errors)
