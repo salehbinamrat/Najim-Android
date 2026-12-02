@@ -22,6 +22,8 @@ DENIED_PERMISSIONS = {"android.permission.READ_CONTACTS", "android.permission.WR
     "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_PHONE_STATE",
     "android.permission.READ_CALL_LOG", "android.permission.WRITE_CALL_LOG",
     "android.permission.QUERY_ALL_PACKAGES"}
+INTERNAL_RECEIVER_PERMISSION = "com.najim.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+ALLOWED_PERMISSIONS = REQUIRED_PERMISSIONS | {INTERNAL_RECEIVER_PERMISSION}
 COMPONENTS = {"activity", "activity-alias", "service", "receiver", "provider"}
 
 
@@ -31,12 +33,27 @@ def inspect_manifest(root, release=False):
                           if node.tag.startswith("uses-permission")})
     if not REQUIRED_PERMISSIONS.issubset(permissions):
         errors.append("Required app permissions missing")
-    for permission in sorted(DENIED_PERMISSIONS.intersection(permissions)):
-        errors.append("Unexpected sensitive permission: " + permission)
+    for permission in sorted(set(permissions) - ALLOWED_PERMISSIONS):
+        prefix = "Unexpected sensitive permission: " if permission in DENIED_PERMISSIONS else "Unreviewed permission: "
+        errors.append(prefix + permission)
+    declared = root.findall("permission")
+    for node in declared:
+        if node.get(A + "name") != INTERNAL_RECEIVER_PERMISSION:
+            errors.append("Unreviewed custom permission: " + node.get(A + "name", ""))
+    internal = [node for node in declared if node.get(A + "name") == INTERNAL_RECEIVER_PERMISSION]
+    if internal or INTERNAL_RECEIVER_PERMISSION in permissions:
+        # apkanalyzer may render protectionLevel as an enum or its numeric value.
+        if (len(internal) != 1 or internal[0].get(A + "protectionLevel") not in
+                {"signature", "2", "0x2", "0x00000002"}):
+            errors.append("Internal receiver permission must be declared exactly once as signature")
     microphones = [node for node in root.findall("uses-feature")
                    if node.get(A + "name") == "android.hardware.microphone"]
     if len(microphones) != 1 or microphones[0].get(A + "required") != "false":
         errors.append("Microphone must be an optional feature")
+    for feature in ("android.hardware.camera", "android.hardware.camera.any"):
+        nodes = [node for node in root.findall("uses-feature") if node.get(A + "name") == feature]
+        if len(nodes) != 1 or nodes[0].get(A + "required") != "false":
+            errors.append(feature + " must be optional")
     if root.get("package") != "com.najim.android":
         errors.append("Unexpected application ID")
     app = root.find("application")
@@ -54,7 +71,14 @@ def inspect_manifest(root, release=False):
         sdk = root.find("uses-sdk")
         if sdk is None or sdk.get(A + "minSdkVersion") != "24" or sdk.get(A + "targetSdkVersion") != "35":
             errors.append("Unexpected release SDK levels")
+    if app.get(A + "sharedUserId") is not None or root.get(A + "sharedUserId") is not None:
+        errors.append("Shared UID is not permitted")
+    if app.get(A + "backupAgent") is not None:
+        errors.append("Custom backup agent is not permitted")
+    if app.get(A + "taskAffinity") is not None:
+        errors.append("Unreviewed application task affinity")
     components = []
+    launchers = []
     for item in app:
         if item.tag not in COMPONENTS:
             continue
@@ -67,15 +91,29 @@ def inspect_manifest(root, release=False):
                    (item.tag == "provider" or item.find("intent-filter") is not None))
         components.append({"type": item.tag, "name": name, "exported": exported,
                            "permission": permission, "potentially_exposed": exposed})
-        if not exposed:
-            continue
         if item.tag == "activity" and name in (".MainActivity", "com.najim.android.MainActivity"):
+            launchers.append(item)
+            filters = item.findall("intent-filter")
+            valid_filter = (len(filters) == 1 and
+                            len(filters[0]) == 2 and
+                            [node.get(A + "name") for node in filters[0].findall("action")] ==
+                            ["android.intent.action.MAIN"] and
+                            [node.get(A + "name") for node in filters[0].findall("category")] ==
+                            ["android.intent.category.LAUNCHER"])
+            if exported != "true" or not valid_filter:
+                errors.append("Launcher must expose only MAIN/LAUNCHER")
+            if item.get(A + "taskAffinity") is not None:
+                errors.append("Unreviewed launcher task affinity")
+            continue
+        if not exposed:
             continue
         if (item.tag == "receiver" and
                 name == "androidx.profileinstaller.ProfileInstallReceiver" and
-                permission == "android.permission.DUMP"):
+                exported == "true" and item.get(A + "permission") == "android.permission.DUMP"):
             continue
         errors.append("Unreviewed exported component: " + name)
+    if len(launchers) != 1:
+        errors.append("Expected exactly one MainActivity launcher")
     return {"permissions": permissions, "components": components,
             "allowBackup": app.get(A + "allowBackup"),
             "usesCleartextTraffic": app.get(A + "usesCleartextTraffic"),

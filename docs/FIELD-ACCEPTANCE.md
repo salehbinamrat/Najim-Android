@@ -73,3 +73,7 @@ Compare same-device Full/Lite builds with identical synthetic JPEG/PNG and QR fi
 
 ## Phase 24D — package/runtime acceptance (pending)
 Record actual APK bytes and hash from size-budget.json for all variants; record installed footprint separately. Test installation, launch and QR/OCR (Full offline, Lite with/without model), voice and local portal behavior on ARM32/API24 and ARM64 including a 16KiB-page device. Static ELF/ZIP alignment and segment-range checks do not establish runtime acceptance. No device results claimed.
+
+
+## Phase 25A — platform security acceptance (pending)
+Review packaged permission inventory across all variants; verify no unexpected exported entry points, custom permission escalation or unintended launch routes; test ordinary launcher and optional camera/mic availability. Validate backup and device transfer behavior on supported versions separately; static manifest gate does not prove OEM behavior. No actual device or penetration test performed.
