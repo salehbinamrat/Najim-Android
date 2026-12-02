@@ -4,10 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -15,8 +13,11 @@ import javax.crypto.SecretKey
 /** Worker thread only. Single app process, private no-backup directory, no plaintext files. */
 internal object AndroidVault {
     fun create(context: Context): VoucherVault {
-        val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "voucher-vault.v1"))
-        return VoucherVault(AtomicVaultBackend(file), AndroidVaultKeys())
+        val app = context.applicationContext
+        // Resolve the no-backup directory on first worker access, not Activity creation.
+        return VoucherVault(AtomicVaultBackend {
+            AtomicFile(File(app.noBackupFilesDir, "voucher-vault.v1"))
+        }, AndroidVaultKeys())
     }
 }
 
@@ -43,7 +44,9 @@ private class AndroidVaultKeys : VaultKeys {
     }
 }
 
-private class AtomicVaultBackend(private val file: AtomicFile) : VaultBackend {
+private class AtomicVaultBackend(locate: () -> AtomicFile) : VaultBackend {
+    private val file by lazy(locate)
+
     override fun read(): ByteArray? {
         val stream = try { file.openRead() } catch (failure: FileNotFoundException) {
             // A recoverable legacy backup may exist; never silently replace an inaccessible file.
@@ -52,15 +55,9 @@ private class AtomicVaultBackend(private val file: AtomicFile) : VaultBackend {
             return null
         }
         return stream.use {
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(4096)
-            while (true) {
-                val count = it.read(buffer)
-                if (count == -1) break
-                if (count == 0 || count > VaultLimits.MAX_ENVELOPE - output.size()) throw IOException("Invalid vault size")
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
+            // Size from the already-open file, after AtomicFile recovery.
+            // No growing buffer or final output copy; reject inconsistent lengths.
+            VaultEnvelopeReader.read(it, it.channel.size())
         }
     }
 

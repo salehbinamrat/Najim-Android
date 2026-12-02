@@ -257,3 +257,7 @@ PR69 passed 46698994273 and merged f17770be1576c87366533922b9dc7f0ff1ae5263. Ada
 
 ## Phase 23D — current-state action and cancellation audit
 PR70 passed 46914167969 and merged ffea9a330daeb5c5281fe3e53f1d2a4fbeb99e2b. Recompute interactive foreground/network/form lifetime and conflicts at dispatch, bind cancel/clear to current rendered work, preserve offline scanning and own-operation exits. Seven JVM tests. Existing automatic discovery and transport behavior unchanged; device UI integration not yet proven. Next Phase 24 performance and compatibility.
+
+
+## Phase 24A — bounded startup storage work
+PR71 passed 46918655783 and merged 2dcf0d30b16c996482a9c57e580921557eebd227. Defer vault path resolution to worker; exact-size bounded ciphertext read without growing buffer, retain existing authentication and recovery; bound process-wide storage queue to one running and eight queued tasks. Six JVM regression tests. Physical startup/memory timing unmeasured; no new dependencies, permissions, storage schema or router changes. Next 24B gateway/session performance.
