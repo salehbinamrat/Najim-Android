@@ -32,7 +32,7 @@ import com.najim.android.ui.NajimTheme
 import com.najim.android.storage.AndroidVault
 import com.najim.android.storage.ProfileController
 import com.najim.android.storage.ProfileState
-import java.util.concurrent.Executors
+import com.najim.android.storage.StorageWorker
 import com.najim.android.settings.SettingsState
 import com.najim.android.settings.SettingsController
 import com.najim.android.settings.AppearancePreferences
@@ -390,7 +390,7 @@ class MainActivity : ComponentActivity() {
             1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
             java.util.concurrent.ArrayBlockingQueue<Runnable>(1),
             java.util.concurrent.ThreadPoolExecutor.AbortPolicy())
-        private val storageWorker = Executors.newSingleThreadExecutor()
+        private val storageWorker = StorageWorker.create()
         private val galleryWorker = java.util.concurrent.ThreadPoolExecutor(
             1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
             java.util.concurrent.ArrayBlockingQueue<Runnable>(1),

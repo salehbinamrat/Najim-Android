@@ -42,7 +42,7 @@ internal class SettingsController(
     private val publish: (SettingsState) -> Unit
 ) {
     private var state = SettingsState()
-    private var disposed = false
+    @Volatile private var disposed = false
     private var loading = false
 
     fun load() {
@@ -61,7 +61,7 @@ internal class SettingsController(
                 audioAllowed = feedback.getOrDefault(false) && feedback.isSuccess
             )
         }, { SettingsState(appearanceReady = true, appearanceFailed = true,
-            feedbackReady = true, feedbackFailed = true, speechFailed = true) }) {
+            feedbackReady = true, feedbackFailed = true, speechFailed = true) }, skipDisposedRead = true) {
             loading = false
             set(it)
         }
@@ -101,11 +101,15 @@ internal class SettingsController(
     }
 
     private fun write(work: () -> Boolean, complete: (Boolean) -> Unit) =
-        execute({ runCatching(work).getOrDefault(false) }, { false }, complete)
+        execute({ runCatching(work).getOrDefault(false) }, { false }, complete = complete)
 
-    private fun <T> execute(work: () -> T, rejected: () -> T, complete: (T) -> Unit) {
+    private fun <T> execute(work: () -> T, rejected: () -> T,
+                            skipDisposedRead: Boolean = false, complete: (T) -> Unit) {
         try {
-            worker.execute {
+            worker.execute task@{
+                // Obsolete startup reads need no I/O. Accepted writes retain FIFO
+                // ordering across Activity recreation and are never retried here.
+                if (skipDisposedRead && disposed) return@task
                 val result = work()
                 dispatch { if (!disposed) complete(result) }
             }

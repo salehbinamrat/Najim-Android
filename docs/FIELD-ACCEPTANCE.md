@@ -61,3 +61,7 @@ Check four destinations, selected contrast, no clipped action labels, RTL readin
 
 ## Phase 23D — integration acceptance (pending)
 Exercise rapid repeated taps, old cancellation callbacks after a new attempt, gallery confirmation/cancel during picker return, offline voice and scan, network A–B–A, pause/resume, conflicting login/status/profile/voice actions and refresh. Verify no stale action can launch a conflicting request or clear newer status, no credential replay, and current-operation cancellation remains available. Actual Compose and Android lifecycle evidence pending.
+
+
+## Phase 24A — startup and storage resource acceptance (pending)
+Compare same-variant release builds on ARM32/ARM64: cold start median/p95, first usable home/status latency, idle/after-reopen PSS, empty and synthetic 1/5/100-record vault reads. Verify worker-only directory/file access, AtomicFile recovery, short/oversized/growing file rejection, and bounded serial queue on repeated recreation. Overload must surface an unavailable/failure state, never run on UI or claim save success. No device measurements performed.
