@@ -1,9 +1,7 @@
 package com.najim.android.auth
 
 import com.najim.android.network.DiscoveryState
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 
@@ -128,7 +126,9 @@ internal class GatewayTransport(
                 ByteArray(0)
             } else {
                 val stream = if (status >= 400) target.errorStream else target.inputStream
-                val limited = stream?.use { readBounded(it, started) } ?: if (stream == null) ByteArray(0) else null
+                val limited = stream?.use {
+                    GatewayBodyReader.read(it, MAX_RESPONSE_BYTES) { checkBudget(started) }
+                } ?: if (stream == null) ByteArray(0) else null
                 limited ?: return ExchangeResult.ResponseTooLarge
             }
             checkBudget(started)
@@ -155,22 +155,6 @@ internal class GatewayTransport(
     private fun checkBudget(started: Long) {
         if (cancelled()) throw ExchangeCancelled()
         if (nowMillis() - started >= EXCHANGE_BUDGET_MS) throw IOException("Gateway exchange budget exceeded")
-    }
-
-    private fun readBounded(stream: InputStream, started: Long): ByteArray? {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(4096)
-        try {
-            while (true) {
-                checkBudget(started)
-                val count = stream.read(buffer)
-                checkBudget(started)
-                if (count == -1) return output.toByteArray()
-                if (count == 0) throw IOException("Empty stream read")
-                if (count > MAX_RESPONSE_BYTES - output.size()) return null
-                output.write(buffer, 0, count)
-            }
-        } finally { buffer.fill(0) }
     }
 
     companion object {

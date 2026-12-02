@@ -263,3 +263,7 @@ PR70 passed 46914167969 and merged ffea9a330daeb5c5281fe3e53f1d2a4fbeb99e2b. Rec
 PR71 passed 46918655783 and merged 2dcf0d30b16c996482a9c57e580921557eebd227. Move vault directory resolution to serialized worker, skip obsolete queued settings startup reads, bound storage worker to one running plus four queued tasks and retain explicit rejection/accepted write ordering. Four JVM tests. No new dependency, permission, schema or router change. Actual startup/PSS measurements pending. Next 24B gateway performance.
 
 Combined the exact-size ciphertext reader and five regression tests from PR73 into PR72, retaining the original four-task queue and obsolete startup-read handling. Nine new tests total. Only PR72 is the canonical merge candidate.
+
+
+## Phase 24B — gateway response allocation and boundary audit
+PR72 passed 46922443322 and merged 8eed79c26b3862ca3b75b70803b19d4a6dfea9f9. Read gateway responses directly into bounded growth buffers, verify actual EOF, reject oversized or zero-progress bodies, wipe discarded scratch arrays best effort. Eight JVM tests; request count, timeouts, network checks and login proof unchanged. No new permissions/dependencies/router change. Physical gateway latency and allocation measurements pending. Next 24C camera/audio performance.
