@@ -53,3 +53,7 @@ With synthetic vouchers test five cards per selected profile, manual full reject
 
 ## Phase 22C — storage interruption and selection acceptance (pending)
 On authorized isolated test devices, verify stale selection after intervening save/delete/mode change, refresh and reselect, delete only selected local voucher, and other profiles remain intact. Interrupt writes before and after commit and restart; compare recovered authenticated catalog, distinguish unconfirmed outcome from confirmed deletion, never auto-restore old bytes. Exercise missing key, corrupt file and legacy AtomicFile backup recovery without overwriting unreadable data. Record exact artifact and test evidence. No actual device interruption or forensic-erasure result claimed.
+
+
+## Phase 23C — adaptive UI acceptance (pending)
+Check four destinations, selected contrast, no clipped action labels, RTL reading order and headings in light/dark/system modes on 320/360/600dp content widths, font scales 1.0/1.3/2.0, portrait/landscape, keyboard visible and screen reader navigation. Verify adaptive saved-card and language actions preserve selection, dialogs and cancellation. Inspect actual credential direction without exposing real card values. Confirm network refresh disabled during conflicting operations but cancel remains available. JVM layout thresholds are not screenshot or TalkBack evidence. All physical checks pending.

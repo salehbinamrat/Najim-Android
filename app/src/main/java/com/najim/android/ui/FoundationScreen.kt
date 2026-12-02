@@ -11,6 +11,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -98,6 +101,9 @@ internal fun FoundationScreen(
             .padding(horizontal = horizontalPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             NajimHeader()
+            Text(stringResource(section.label), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary)
             when (section) {
                 NajimSection.HOME -> {
                     HomeScreen(network, refreshNetwork, sessionState, !busy && !galleryActive,
@@ -148,6 +154,7 @@ internal fun FoundationScreen(
             OutlinedTextField(
                 value = form.username,
                 onValueChange = { form = form.changeUsername(it) },
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = operations.canEdit,
                 label = { Text(stringResource(R.string.voucher_label)) },
                 visualTransformation = VisualTransformation.None,
@@ -181,6 +188,7 @@ internal fun FoundationScreen(
             }
             if (form.usePassword) {
                 OutlinedTextField(value = form.password, onValueChange = { form = form.changePassword(it) },
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = operations.canEdit,
                     label = { Text(stringResource(R.string.login_password)) },
                     visualTransformation = if (form.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
