@@ -200,4 +200,20 @@ class LoginAttemptControllerTest {
         assertEquals(LoginAttemptState.Idle, f.states.last())
     }
 
+
+    @Test fun oldCancellationCannotCancelNewAttempt() {
+        val f = Fixture()
+        assertTrue(f.start())
+        val old = f.controller.cancellationAction()
+        f.finish()
+        assertTrue(f.start())
+        old()
+        assertEquals(LoginAttemptState.Running, f.states.last())
+        val current = f.controller.cancellationAction()
+        current()
+        f.finish()
+        assertEquals(LoginAttemptState.Cancelled, f.states.last())
+        assertEquals(1, f.calls)
+    }
+
 }
