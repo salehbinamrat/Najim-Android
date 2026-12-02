@@ -61,6 +61,12 @@ def inspect_manifest(root, release=False):
         raise ValueError("Missing application")
     if app.get(A + "allowBackup") != "false":
         errors.append("Backup must be disabled")
+    # APK analyzer may render resource references as symbolic names or numeric IDs.
+    # The source rules and their exact paths are checked by test_backup_policy.py.
+    for attr in ("fullBackupContent", "dataExtractionRules"):
+        value = app.get(A + attr, "")
+        if not value.startswith("@") or value in ("@", "@null", "@0x00000000", "@0x0", "@0"):
+            errors.append("Missing explicit backup rule reference: " + attr)
     for attribute in ("icon", "roundIcon"):
         if app.get(A + attribute) in (None, "", "@null", "0x0", "@0x00000000"):
             errors.append("Missing launcher " + attribute)

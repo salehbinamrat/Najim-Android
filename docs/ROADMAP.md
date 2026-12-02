@@ -286,3 +286,7 @@ PR76 passed 46952629078 and merged 2b6c7428b862d3244c985ed6fc0c336f63af9811. Pac
 
 ## Phase 25B — transport boundary and evidence ownership
 PR77 passed 46960446010 and merged 71fb997997a2a153f82a9f9ec285a9980e520e45. Revalidate network after output stream acquisition and final cleanup, clear rejected response buffers, map provider failures without retry, enforce digest shape in both CHAP routes. Seven JVM regression tests. Existing legacy consent, default TLS trust and independent session proof unchanged. Device packet/portal tests pending. Next 25C storage/privacy.
+
+
+## Phase 25C — storage and backup privacy
+PR78 passed 46965340678 and merged e89b94455fc9b2388c412ae8e24b19b97c411256. Explicit legacy backup and API31+ cloud/device-transfer exclusions complement existing no-backup encrypted vault. Six Python regression checks for source policy and packaged manifest references. No schema/key/permission change; actual device transfer and backup enforcement pending. Next 25D dependency and supply-chain review.
