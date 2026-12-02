@@ -282,3 +282,7 @@ PR75 passed 46938380819 and merged 7029a22a971893f5a6db8ff4b51868cf120f1b00. Mea
 
 ## Phase 25A — MASVS-oriented manifest security audit
 PR76 passed 46952629078 and merged 2b6c7428b862d3244c985ed6fc0c336f63af9811. Packaged manifest permission allowlist, signature-scoped internal receiver permission, exact launcher filter, exported receiver protection, optional camera hardware and backup/shared UID/task affinity checks. Seven Python regression tests. No application runtime/permission/dependency change. Static controls are not MASVS certification. Next 25B network/authentication review after successful CI.
+
+
+## Phase 25B — transport boundary and evidence ownership
+PR77 passed 46960446010 and merged 71fb997997a2a153f82a9f9ec285a9980e520e45. Revalidate network after output stream acquisition and final cleanup, clear rejected response buffers, map provider failures without retry, enforce digest shape in both CHAP routes. Seven JVM regression tests. Existing legacy consent, default TLS trust and independent session proof unchanged. Device packet/portal tests pending. Next 25C storage/privacy.

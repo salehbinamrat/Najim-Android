@@ -19,16 +19,26 @@ class GatewayTransportTest {
         private val response: ByteArray = "portal".toByteArray(),
         private val failWrite: Boolean = false,
         private val customStream: ByteArrayInputStream? = null,
-        private val onResponse: () -> Unit = {}
+        private val onResponse: () -> Unit = {},
+        private val onOutput: () -> Unit = {},
+        private val onLocation: () -> Unit = {},
+        private val onDisconnect: () -> Unit = {}
     ) : HttpURLConnection(URL("https://10.0.3.1/login")) {
         val sent = ByteArrayOutputStream()
         var reads = 0
         var closed = false
         override fun connect() = Unit
-        override fun disconnect() { closed = true }
+        override fun disconnect() { closed = true; onDisconnect() }
         override fun usingProxy() = false
         override fun getResponseCode(): Int { onResponse(); return code }
-        override fun getOutputStream() = if (failWrite) throw IOException("test") else sent
+        override fun getOutputStream(): ByteArrayOutputStream {
+            onOutput()
+            return if (failWrite) throw IOException("test") else sent
+        }
+        override fun getHeaderField(name: String?): String? {
+            onLocation()
+            return null
+        }
         override fun getInputStream(): ByteArrayInputStream {
             reads++
             return customStream ?: ByteArrayInputStream(response)
@@ -97,7 +107,7 @@ class GatewayTransportTest {
     @Test fun networkChangeAfterWriteDoesNotReportSuccess() {
         var calls = 0
         val connection = FakeConnection()
-        assertEquals(ExchangeResult.NetworkChanged, transport(connection) { ++calls <= 2 }.submit(wifi, request))
+        assertEquals(ExchangeResult.NetworkChanged, transport(connection) { ++calls <= 3 }.submit(wifi, request))
         assertTrue(connection.closed)
     }
 
@@ -310,5 +320,94 @@ class GatewayTransportTest {
         assertEquals(403, result.statusCode)
         assertArrayEquals(bytes, result.body)
         assertTrue(connection.closed)
+    }
+
+    @Test fun networkChangeWhileOpeningOutputStreamPreventsBodyWrite() {
+        var selected = true
+        val connection = FakeConnection(onOutput = { selected = false })
+        assertEquals(ExchangeResult.NetworkChanged, transport(connection) { selected }.submit(wifi, request))
+        assertEquals(0, connection.sent.size())
+        assertTrue(connection.closed)
+    }
+
+    @Test fun headerReadNetworkChangeClearsCompletedBody() {
+        var selected = true
+        var observed: ByteArray? = null
+        val stream = object : ByteArrayInputStream(ByteArray(4096) { 7 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 4096) observed = b
+                return super.read(b, off, len)
+            }
+        }
+        val connection = FakeConnection(customStream = stream, onLocation = { selected = false })
+        assertEquals(ExchangeResult.NetworkChanged, transport(connection) { selected }.read(wifi, GatewayPage.STATUS))
+        assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+        assertTrue(connection.closed)
+    }
+
+    @Test fun responseCloseFailureClearsCompletedBodyAndDoesNotRetry() {
+        var observed: ByteArray? = null
+        var opens = 0
+        val stream = object : ByteArrayInputStream(ByteArray(4096) { 9 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 4096) observed = b
+                return super.read(b, off, len)
+            }
+            override fun close() { throw IOException("close failed") }
+        }
+        val connection = FakeConnection(customStream = stream)
+        val transport = GatewayTransport({ true }, { _, _ -> opens++; connection })
+        assertEquals(ExchangeResult.TransportFailure, transport.submit(wifi, request))
+        assertEquals(1, opens)
+        assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+        assertTrue(connection.closed)
+    }
+
+    @Test fun disconnectFailureCannotPublishEvidenceOrEscape() {
+        var observed: ByteArray? = null
+        val stream = object : ByteArrayInputStream(ByteArray(4096) { 5 }) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 4096) observed = b
+                return super.read(b, off, len)
+            }
+        }
+        var closes = 0
+        val connection = FakeConnection(customStream = stream,
+            onDisconnect = { closes++; throw IllegalStateException("provider failure") })
+        assertEquals(ExchangeResult.TransportFailure, transport(connection).read(wifi, GatewayPage.STATUS))
+        assertEquals(1, closes)
+        assertTrue(requireNotNull(observed).all { it == 0.toByte() })
+    }
+
+    @Test fun cancellationDuringDisconnectDiscardsEvidence() {
+        var cancelled = false
+        val connection = FakeConnection(onDisconnect = { cancelled = true })
+        val transport = GatewayTransport({ true }, { _, _ -> connection }, cancelled = { cancelled })
+        assertEquals(ExchangeResult.NetworkChanged, transport.read(wifi, GatewayPage.STATUS))
+    }
+
+    @Test fun bothChapRoutesRejectRawPasswordBeforeOpening() {
+        val forged = Preparation.Ready(wifi.networkId, URI("http://10.0.3.1/login"),
+            "username=0012&password=raw-secret", LoginProtocol.HTTP_CHAP)
+        val transport = GatewayTransport({ true }, { _, _ -> error("must not open") },
+            LoginProtocol.HTTP_CHAP, true)
+        assertEquals(ExchangeResult.UnsupportedEndpoint, transport.submit(wifi, forged))
+        assertEquals(ExchangeResult.UnsupportedEndpoint, transport.submitCallback(wifi, forged))
+    }
+
+    @Test fun bothChapRoutesAcceptPreparedDigest() {
+        val prepared = LoginRequest.prepare(wifi, wifi, "0012", "secret", LoginProtocol.HTTP_CHAP,
+            true, ChapChallenge(1, ByteArray(16))) as Preparation.Ready
+        val connections = mutableListOf<FakeConnection>()
+        val transport = GatewayTransport({ true }, { _, _ ->
+            FakeConnection().also { connections.add(it) }
+        }, LoginProtocol.HTTP_CHAP, true)
+        assertTrue(transport.submit(wifi, prepared) is ExchangeResult.Received)
+        assertTrue(transport.submitCallback(wifi, prepared) is ExchangeResult.Received)
+        assertEquals(2, connections.size)
+        for (connection in connections) {
+            assertEquals(prepared.formBody, connection.sent.toString("UTF-8"))
+            assertFalse(connection.sent.toString("UTF-8").contains("secret"))
+        }
     }
 }

@@ -77,3 +77,7 @@ Record actual APK bytes and hash from size-budget.json for all variants; record 
 
 ## Phase 25A — platform security acceptance (pending)
 Review packaged permission inventory across all variants; verify no unexpected exported entry points, custom permission escalation or unintended launch routes; test ordinary launcher and optional camera/mic availability. Validate backup and device transfer behavior on supported versions separately; static manifest gate does not prove OEM behavior. No actual device or penetration test performed.
+
+
+## Phase 25B — network security acceptance (pending)
+Use synthetic accounts on an isolated authorized test network. Verify no credential body written when selection changes during connection establishment; no accepted status after selection changes during response cleanup; no automatic POST replay or downgrade. Confirm invalid/untrusted/mismatched HTTPS certificates fail, legacy HTTP warnings and consent remain explicit, CHAP emits digest only, redirects are not followed, and no external destination receives app credentials. Compare RouterOS6/7 and supported portal fixtures. JVM simulation is not device packet-capture evidence. No production network changes.
