@@ -69,3 +69,7 @@ Compare same-variant release builds on ARM32/ARM64: cold start median/p95, first
 
 ## Phase 24C — recognition/audio resource acceptance (pending)
 Compare same-device Full/Lite builds with identical synthetic JPEG/PNG and QR fixtures (including 8/12 MiB boundaries, oversized and cancelled provider streams). Measure peak PSS, decode/recognition median/p95, success/miss/false candidate counts and repeated camera/gallery lifecycle. Verify tone audible for intended duration, idle native resource release, rapid replacement, pause and microphone capture; verify rejected frame cleanup and no crash. No physical tests performed. No accuracy guarantee from JVM byte-reader tests.
+
+
+## Phase 24D — package/runtime acceptance (pending)
+Record actual APK bytes and hash from size-budget.json for all variants; record installed footprint separately. Test installation, launch and QR/OCR (Full offline, Lite with/without model), voice and local portal behavior on ARM32/API24 and ARM64 including a 16KiB-page device. Static ELF/ZIP alignment and segment-range checks do not establish runtime acceptance. No device results claimed.

@@ -110,6 +110,14 @@ def elf_info(data, abi):
         if fields[0] != 1:  # PT_LOAD
             continue
         alignment = fields[-1]
+        if elf_class == 2:
+            _, _, offset, vaddr, _, filesz, memsz, _ = fields
+        else:
+            _, offset, vaddr, _, filesz, memsz, _, _ = fields
+        if filesz > memsz or offset > len(data) or filesz > len(data) - offset:
+            raise ValueError("Invalid ELF load segment range")
+        if alignment > 1 and (alignment & (alignment - 1) or offset % alignment != vaddr % alignment):
+            raise ValueError("Invalid ELF load segment congruence")
         alignments.append(alignment)
     if not alignments:
         raise ValueError("ELF has no load segments")

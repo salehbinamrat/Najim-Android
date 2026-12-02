@@ -39,4 +39,5 @@ for edition in full lite; do
     cp "$apk" "$output/Najim-$edition-$arch-$suffix.apk"
   done
 done
+python3 .github/scripts/apk_size_budget.py "$output" "$mode" "$report_root/size-budget.json"
 (cd "$output"; sha256sum Najim-*-$suffix.apk > SHA256SUMS.txt; sha256sum -c SHA256SUMS.txt)

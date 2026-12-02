@@ -112,3 +112,17 @@ class AuditTest(unittest.TestCase):
         node.set("{http://schemas.android.com/apk/res/android}required", "true")
         _, errors = inspect_manifest(root)
         self.assertEqual(["Microphone must be an optional feature"], errors)
+
+
+    def test_elf_rejects_invalid_load_segment_range(self):
+        for filesz, memsz in [(121, 121), (120, 119)]:
+            data = bytearray(elf64())
+            struct.pack_into("<QQ", data, 64 + 32, filesz, memsz)
+            with self.assertRaisesRegex(ValueError, "segment range"):
+                elf_info(data, "arm64-v8a")
+
+    def test_elf_rejects_incongruent_load_offset_and_virtual_address(self):
+        data = bytearray(elf64())
+        struct.pack_into("<Q", data, 64 + 16, 1)
+        with self.assertRaisesRegex(ValueError, "congruence"):
+            elf_info(data, "arm64-v8a")
