@@ -235,21 +235,21 @@ class MainActivity : ComponentActivity() {
                             profileState = profileState.value,
                             refreshProfiles = { actionPolicy(scope).localIdle && profiles.refresh() },
                             createProfile = { name ->
-                                if (!actionPolicy(scope).networkIdle) false
+                                if (!actionPolicy(scope).profileIdle) false
                                 else profiles.create(scope.network, name)
                             },
                             setRetention = { profile, mode ->
-                                if (!actionPolicy(scope).networkIdle) false
+                                if (!actionPolicy(scope).profileIdle) false
                                 else profiles.setRetention(scope.network, profile, mode)
                             },
                             loadCard = { profile, card, fill ->
-                                if (!actionPolicy(scope).networkIdle) false
+                                if (!actionPolicy(scope).profileIdle) false
                                 else profiles.loadCard(scope.network, profile, card) { record ->
-                                    if (actionPolicy(scope).networkIdle) fill(record)
+                                    if (actionPolicy(scope).profileIdle) fill(record)
                                 }
                             },
                             deleteCard = { profile, card ->
-                                if (!actionPolicy(scope).networkIdle) false
+                                if (!actionPolicy(scope).profileIdle) false
                                 else profiles.deleteCard(scope.network, profile, card)
                             },
                             sessionState = sessionState.value,
