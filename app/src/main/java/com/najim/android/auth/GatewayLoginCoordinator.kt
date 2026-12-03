@@ -25,6 +25,6 @@ internal class GatewayLoginCoordinator(
         if (gate.attempted) return GatewayLoginResult.SESSION_UNVERIFIED
         return GatewayLoginFlow(readTraditional, { network, request ->
             gate.submit { submitTraditional(network, request) }
-        }, current, protocol, consent).login(selected, username, password)
+        }, current, protocol, consent, pause, nowMillis).login(selected, username, password)
     }
 }
