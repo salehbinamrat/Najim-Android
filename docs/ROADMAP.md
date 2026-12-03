@@ -317,3 +317,6 @@ PR84 passed 47118252886, merged 30f5a22e204d97e9ad31e87589052d7cff5fa83f; main p
 
 ## Phase 26-R2 — active Wi-Fi route selection
 PR85 passed 47131916048 and merged a1e34b975b91b16a6a7526d803aae713d68f17bb; 640 JVM tests per build combination, zero OSV matches. Use the directly observed active Wi-Fi network instead of enumerating all networks when it is the default; fail closed if known active Wi-Fi is absent from the candidate snapshot. Retain captive Wi-Fi discovery with cellular default, default-route stability and VPN blocking. Three additional JVM regression tests. No credentials, new permissions, router changes, or actual field acceptance. No transition to 27.
+
+## Phase 26-R3 — bounded traditional login confirmation
+PR86 passed 47147447073, merged 7ae924a693a8640f6fdf841d64ba9b9737669e7b. 643 JVM tests per combination; zero OSV matches. Source review found the traditional login path checked status only once, unlike the callback path. Add one bounded read-only verification after explicit logged-out or transient transport failure; preserve one credential POST, protocol consent, exact account, route checks and fail-closed behavior. Six additional JVM tests covering delay, both credential modes, PAP/CHAP, network switch, unknown response and time budget. Field reproduction still pending; no phase 27.
