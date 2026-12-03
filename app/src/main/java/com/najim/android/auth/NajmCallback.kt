@@ -76,7 +76,9 @@ internal object NajmCallback {
             remainingTotal = amount("remain_bytes_total"),
             remainingUpload = amount("remain_bytes_in"), remainingDownload = amount("remain_bytes_out"),
             uptimeSeconds = time("uptime"),
-            timeLeftSeconds = time("session_time_left")?.takeIf { it > 0L }
+            timeLeftSeconds = time("session_time_left")?.takeIf { it > 0L },
+            remainingTotalUnlimited = data["remain_bytes_total"]?.let(StatusFields::explicitUnlimited) == true,
+            timeLeftUnlimited = data["session_time_left"]?.let(StatusFields::explicitUnlimited) == true
         )), legacy)
     }
 
