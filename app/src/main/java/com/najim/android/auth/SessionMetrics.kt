@@ -13,7 +13,9 @@ internal data class SessionMetrics(
     val remainingUpload: DataAmount? = null,
     val remainingDownload: DataAmount? = null,
     val uptimeSeconds: Long? = null,
-    val timeLeftSeconds: Long? = null
+    val timeLeftSeconds: Long? = null,
+    val remainingTotalUnlimited: Boolean = false,
+    val timeLeftUnlimited: Boolean = false
 )
 
 internal object StatusFields {
@@ -65,20 +67,25 @@ internal object StatusFields {
             val parsed = values.map { parse(it) ?: return null }
             return parsed.distinct().singleOrNull()
         }
+        val totalValues = values("remain-bytes-total") +
+            values("remaining data", "الرصيد المتبقي", "البيانات المتبقية", "حجم البيانات المتبقي",
+                "المتبقي من البيانات", "التحميل المتبقي").map(::explicitAmount)
+        val timeValues = values("session-time-left", "session-time-left-secs",
+            "time left", "الوقت المتبقي", "الزمن المتبقي", "المدة المتبقية") +
+            part(1, "connected / left", "connected/left")
         return SessionMetrics(
             uploaded = unique(values("bytes-in") + part(0, "bytes up / down", "bytes up/down") +
                 values("upload", "uploaded", "الرفع", "البيانات المرفوعة", "حجم الرفع").map(::explicitAmount), ::parseAmount),
             downloaded = unique(values("bytes-out") + part(1, "bytes up / down", "bytes up/down") +
                 values("download", "downloaded", "التنزيل", "التحميل", "البيانات المحملة", "حجم التنزيل").map(::explicitAmount), ::parseAmount),
-            remainingTotal = unique(values("remain-bytes-total") +
-                values("remaining data", "الرصيد المتبقي", "البيانات المتبقية", "حجم البيانات المتبقي", "المتبقي من البيانات").map(::explicitAmount), ::parseAmount),
+            remainingTotal = unique(totalValues, ::parseAmount),
             remainingUpload = unique(values("remain-bytes-in") + values("remaining upload").map(::explicitAmount), ::parseAmount),
             remainingDownload = unique(values("remain-bytes-out") + values("remaining download").map(::explicitAmount), ::parseAmount),
             uptimeSeconds = unique(values("uptime", "uptime-secs", "connected", "مدة الاتصال", "وقت الاتصال", "الوقت المستهلك", "مدة الاستخدام") +
                 part(0, "connected / left", "connected/left"), ::parseDuration),
-            timeLeftSeconds = unique(values("session-time-left", "session-time-left-secs",
-                "time left", "الوقت المتبقي", "الزمن المتبقي", "المدة المتبقية") + part(1, "connected / left", "connected/left"), ::parseDuration)
-                ?.takeIf { it > 0L } // Zero may mean no timeout.
+            timeLeftSeconds = unique(timeValues, ::parseDuration)?.takeIf { it > 0L },
+            remainingTotalUnlimited = totalValues.isNotEmpty() && totalValues.all(::explicitUnlimited),
+            timeLeftUnlimited = timeValues.isNotEmpty() && timeValues.all(::explicitUnlimited)
         )
     }
 
@@ -92,6 +99,10 @@ internal object StatusFields {
             else -> ch
         })
     }
+
+    // Only an explicit unlimited marker is evidence. Empty, zero and "---" are not.
+    internal fun explicitUnlimited(value: String): Boolean =
+        value.trim().equals("unlimited", ignoreCase = true) || value.trim() == "غير محدود"
 
     internal fun parseAmount(value: String): DataAmount? {
         val match = amount.matchEntire(metricDigits(value.trim())) ?: return null

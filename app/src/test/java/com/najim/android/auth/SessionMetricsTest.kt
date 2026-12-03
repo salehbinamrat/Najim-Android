@@ -153,4 +153,28 @@ class SessionMetricsTest {
         val identity = "<h1>Welcome, ٠٠١٢!</h1><form action='/logout'></form>"
         assertEquals(PortalPage.Unknown, PortalParser.parse(origin, origin.resolve("/status"), 200, identity.toByteArray()))
     }
+    @Test fun explicitUnlimitedInQuotaRowsOnly() {
+        val m = metrics(row("التحميل المتبقي", "غير محدود") + row("الوقت المتبقي", "unlimited") +
+            row("bytes-in", "unlimited") + row("uptime", "unlimited"))
+        assertTrue(m.remainingTotalUnlimited)
+        assertTrue(m.timeLeftUnlimited)
+        assertNull(m.remainingTotal)
+        assertNull(m.timeLeftSeconds)
+        assertNull(m.uploaded)
+        assertNull(m.uptimeSeconds)
+    }
+
+    @Test fun missingZeroAndConflictingQuotaAreNotUnlimited() {
+        for (raw in listOf("", "---", "0", "unknown")) {
+            val m = metrics(row("remain-bytes-total", raw) + row("session-time-left", raw))
+            assertFalse(m.remainingTotalUnlimited)
+            assertFalse(m.timeLeftUnlimited)
+        }
+        val conflict = metrics(row("remain-bytes-total", "unlimited") + row("التحميل المتبقي", "1 GB") +
+            row("session-time-left", "unlimited") + row("الوقت المتبقي", "5m"))
+        assertFalse(conflict.remainingTotalUnlimited)
+        assertFalse(conflict.timeLeftUnlimited)
+        assertNull(conflict.remainingTotal)
+        assertNull(conflict.timeLeftSeconds)
+    }
 }

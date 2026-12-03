@@ -257,4 +257,19 @@ class NajmCallbackTest {
         assertNull(m.remainingTotal)
         assertEquals(SessionStatus.Unknown, NajmCallback.status(active("٠٠١٢"), true))
     }
+    @Test fun explicitUnlimitedMatchesReferenceWithoutGuessingMissingValues() {
+        for (raw in listOf("unlimited", "غير محدود", "UNLIMITED", "", "---", "0")) {
+            val response = reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012","remain_bytes_total":"$raw","session_time_left":"$raw","bytes_in":"123","bytes_out":"456"}""")
+            val m = (NajmCallback.status(response, true) as SessionStatus.Active).account.metrics
+            val expected = raw in listOf("unlimited", "غير محدود", "UNLIMITED")
+            assertEquals(expected, m.remainingTotalUnlimited)
+            assertEquals(expected, m.timeLeftUnlimited)
+            assertEquals(if (raw == "0") 0L else null, m.remainingTotal?.exactBytes)
+            assertNull(m.timeLeftSeconds)
+            assertEquals(123L, m.uploaded?.exactBytes)
+        }
+        val m = (NajmCallback.status(reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012"}"""), true) as SessionStatus.Active).account.metrics
+        assertFalse(m.remainingTotalUnlimited)
+        assertFalse(m.timeLeftUnlimited)
+    }
 }
