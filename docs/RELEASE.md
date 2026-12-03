@@ -53,3 +53,6 @@ Report actual APK size and hash and category breakdown per edition/ABI in apk-au
 
 ## Phase 25D — build dependency security gate
 Core inventories runtime/test and root/app buildscript Maven coordinates, emits scopes.tsv and scans the union via OSV. Root buildscript and each runtime/test graph must be nonempty; malformed or incomplete OSV evidence blocks approval. Build tool findings must be investigated before merge. No lockfile or verification metadata is generated or trusted automatically; dependency checksums, Gradle distribution and remaining supply-chain provenance are still release work.
+
+
+Phase 25D remediation: CI buildscript dependency versions updated following actual OSV findings, Kotlin Android/Compose compiler moved together to 2.4.21. CI caching disabled during validation; no change to SDK levels, signing or variant policy. Check D8/R8/Kotlin compatibility and resolved inventories, do not distribute candidates from a failing Core run.

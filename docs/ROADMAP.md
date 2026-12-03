@@ -294,3 +294,6 @@ PR78 passed 46965340678 and merged e89b94455fc9b2388c412ae8e24b19b97c411256. Exp
 
 ## Phase 25D — supply-chain evidence
 PR79 passed 46980536047 and merged 0c505025c919df65aee1d3e9a3d2799e73708560. Expand Maven advisory inventory to root/app buildscript classpaths and per-scope evidence, fail closed on incomplete/malformed OSV responses and stale reports; eight Python tests. No dependency upgrades or repository changes. Locking/checksum/provenance and native/action coverage remain open. Next 25E security evidence review after CI passes.
+
+
+Phase 25D remediation 1: run 46985799454 found 50 advisory matches across 281 components; no merge. Updated candidate buildscript security versions and Kotlin plugins, disabled shared Gradle/build caching for this remediation. Full expanded OSV and existing test/build gates remain mandatory. No transition to 25E until verified.
