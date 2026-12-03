@@ -31,7 +31,7 @@ class LegacyLoginFlowTest {
             submit = { _, request -> calls.add("POST"); submitted = request; onSubmit(); post },
             current = { state },
             protocol = protocol,
-            allowInsecureHttp = consent
+            allowInsecureHttp = consent, pause = {}, nowMillis = { 0L }
         )
         fun run(password: String? = "1234") = flow.login(wifi, "٠٠Ab", password)
     }
@@ -102,9 +102,22 @@ class LegacyLoginFlowTest {
 
     @Test fun lostLegacyResponseDoesNotRetry() {
         for ((mode, form) in listOf(LoginProtocol.HTTP_PAP to pap, LoginProtocol.HTTP_CHAP to chap)) {
-            val fixture = Fixture(mode, true, listOf(loggedOut, html(form), loggedOut), ExchangeResult.TransportFailure)
+            val fixture = Fixture(mode, true, listOf(loggedOut, html(form), loggedOut, loggedOut), ExchangeResult.TransportFailure)
             assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, fixture.run())
-            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), fixture.calls)
+            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS", "STATUS"), fixture.calls)
+        }
+    }
+
+    @Test fun delayedLegacySessionForBothCredentialModes() {
+        for ((mode, form) in listOf(LoginProtocol.HTTP_PAP to pap, LoginProtocol.HTTP_CHAP to chap)) {
+            for (password in listOf(null, "1234")) {
+                val f = Fixture(mode, true, listOf(loggedOut, html(form), loggedOut, matching))
+                assertEquals(GatewayLoginResult.LEGACY_MATCHING_SESSION, f.run(password))
+                assertEquals(1, f.calls.count { it == "POST" })
+                if (mode == LoginProtocol.HTTP_CHAP)
+                    assertTrue(Regex("username=00Ab&password=[0-9a-f]{32}").matches(requireNotNull(f.submitted).formBody))
+                else assertEquals("username=00Ab&password=" + password.orEmpty(), f.submitted?.formBody)
+            }
         }
     }
 
