@@ -41,6 +41,7 @@ jobs:
         run: |
           python3 -m unittest discover -s .github/scripts -p 'test_audit_dependencies.py'
           python3 -m unittest discover -s .github/scripts -p 'test_verify_security_evidence.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_field_preflight.py'
       - name: Check known dependency advisories (OSV)
         run: python3 .github/scripts/audit-dependencies.py app/build/reports/dependency-audit/components.tsv
       - name: Verify complete security evidence
