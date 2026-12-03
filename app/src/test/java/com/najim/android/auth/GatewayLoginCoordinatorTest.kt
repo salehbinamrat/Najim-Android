@@ -114,6 +114,30 @@ class GatewayLoginCoordinatorTest {
         }
     }
 
+    @Test fun unavailableCallbackPreflightRecoversWithoutSecondPost() {
+        for (mode in LoginProtocol.entries) {
+            val f = Fixture(mode, listOf(ExchangeResult.TransportFailure, out, active))
+            assertEquals(matching(mode), f.run())
+            assertEquals(1, f.calls.count { it.endsWith("POST") })
+            assertEquals(3, f.calls.count { it == "CB_STATUS" })
+            assertTrue(f.cb.isEmpty())
+        }
+    }
+
+    @Test fun repeatedPreflightFailureDoesNotSwitchContractOrPost() {
+        val f = Fixture(LoginProtocol.HTTP_PAP,
+            listOf(ExchangeResult.TransportFailure, ExchangeResult.TransportFailure))
+        assertEquals(GatewayLoginResult.TRANSPORT_UNAVAILABLE, f.run())
+        assertEquals(listOf("CB_STATUS", "CB_STATUS"), f.calls)
+    }
+
+    @Test fun traditionalPreflightRecoveryStillRequiresExplicitLogoutAndForm() {
+        val f = Fixture(LoginProtocol.HTTP_PAP, listOf(reply("<html>ordinary portal</html>")),
+            listOf(ExchangeResult.TransportFailure, loggedOut, reply(pap), htmlActive))
+        assertEquals(GatewayLoginResult.LEGACY_MATCHING_SESSION, f.run())
+        assertEquals(listOf("CB_STATUS", "STATUS", "STATUS", "LOGIN", "HTML_POST", "STATUS"), f.calls)
+    }
+
     @Test fun gateConsumesBeforeSubmissionEvenOnFailure() {
         val gate = LoginSubmissionGate()
         assertFalse(gate.attempted)

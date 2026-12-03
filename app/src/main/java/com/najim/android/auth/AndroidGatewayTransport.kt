@@ -78,7 +78,7 @@ internal class AndroidGatewayTransport(context: Context,
             return SessionStatus.NetworkChanged
         }
         if (protocol.requiresConsent && !consent) return SessionStatus.ConsentRequired
-        val reply = transport.readCallbackStatus(selected)
+        val reply = GatewayReadRecovery.read(selected, current, { transport.readCallbackStatus(selected) })
         val parsed = NajmCallback.status(reply, protocol.requiresConsent)
         if (current() != selected || reply == ExchangeResult.NetworkChanged) {
             report(GatewayDiagnostic(protocol, GatewayDiagnostic.Kind.NETWORK_CHANGED))
@@ -90,7 +90,8 @@ internal class AndroidGatewayTransport(context: Context,
         if (fallback) {
             var traditionalReply: ExchangeResult? = null
             val status = SessionStatusFlow({ network, page ->
-                transport.read(network, page).also { traditionalReply = it }
+                GatewayReadRecovery.read(network, current, { transport.read(network, page) })
+                    .also { traditionalReply = it }
             }, current, protocol, consent).refresh(selected)
             report(GatewayDiagnostic.fromTraditional(protocol, traditionalReply, status))
             return status
