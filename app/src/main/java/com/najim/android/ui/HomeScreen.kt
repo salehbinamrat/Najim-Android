@@ -17,7 +17,7 @@ import com.najim.android.network.DiscoveryState
 
 @Composable
 internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
-                        session: SessionViewState, enabled: Boolean,
+                        session: SessionViewState, enabled: Boolean, navigationEnabled: Boolean,
                         refreshSession: (Boolean, Boolean) -> Boolean, clearSession: () -> Unit,
                         logoutSession: (SessionViewState.Snapshot, Boolean) -> Boolean,
                         readSessionAloud: (SessionViewState.Snapshot) -> Boolean,
@@ -30,7 +30,7 @@ internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
         refresh = refreshSession, clear = clearSession, logout = logoutSession,
         readAloud = readSessionAloud, diagnostics = diagnostics, foreground = foreground, poll = poll,
         allowDiagnosticCopy = allowDiagnosticCopy)
-    Button(onClick = openLogin, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = openLogin, enabled = navigationEnabled, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.nav_login))
     }
 }
