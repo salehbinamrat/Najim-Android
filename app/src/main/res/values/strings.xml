@@ -206,6 +206,7 @@
     <string name="saved_retention_changed">تم حفظ طريقة إدارة الكروت لهذه الشبكة. اختر الملف مجددا.</string>
     <string name="nav_home">الرئيسية</string>
     <string name="nav_login">الدخول</string>
+    <string name="hotspot_login_action">تسجيل الدخول بالكرت</string>
     <string name="nav_cards">الكروت والشبكات</string>
     <string name="login_selected_profile">ملف الشبكة: %1$s</string>
     <string name="nav_settings">الإعدادات</string>
