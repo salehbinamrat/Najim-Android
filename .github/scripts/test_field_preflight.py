@@ -2,8 +2,10 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import subprocess
 
-from field_preflight import candidate, device_info, preflight
+from field_preflight import candidate, device_info, preflight, adb_read, DEVICE_QUERY
 
 
 class FieldPreflightTest(unittest.TestCase):
@@ -41,8 +43,7 @@ class FieldPreflightTest(unittest.TestCase):
                     device_info(sdk, abis, page, "arm64")
 
     def test_preflight_is_not_acceptance(self):
-        values = iter(["35", "arm64-v8a", "16384"])
-        result = preflight(self.path, self.sha, lambda *args: next(values))
+        result = preflight(self.path, self.sha, lambda: "35\narm64-v8a\n16384\n")
         self.assertEqual("preflight-only", result["status"])
         self.assertEqual("pending", result["field_acceptance"])
         self.assertEqual({"sdk": 35, "required_abi": "arm64-v8a", "page_size": 16384}, result["device"])
@@ -52,3 +53,29 @@ class FieldPreflightTest(unittest.TestCase):
             self.fail("Device read after failed digest")
         with self.assertRaises(ValueError):
             preflight(self.path, "0" * 64, forbidden)
+
+    def test_one_device_snapshot(self):
+        with patch("field_preflight.subprocess.run") as run:
+            run.return_value.stdout = "35\narm64-v8a\n16384\n"
+            result = preflight(self.path, self.sha, adb_read)
+            self.assertEqual(16384, result["device"]["page_size"])
+            run.assert_called_once_with(["adb", "shell", "-T", DEVICE_QUERY],
+                                        capture_output=True, text=True, timeout=15, check=True)
+
+    def test_partial_or_extra_metadata_rejected(self):
+        for raw in ("35\narm64-v8a\n", "35\narm64-v8a\n16384\nextra\n",
+                    "35\n\n16384\n", "35\narm64-v8a\n16384\n\n"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                preflight(self.path, self.sha, lambda: raw)
+
+    def test_failed_adb_does_not_disclose_output(self):
+        with patch("field_preflight.subprocess.run",
+                   side_effect=subprocess.CalledProcessError(1, ["adb"], stderr="private")):
+            with self.assertRaisesRegex(ValueError, "^ADB unavailable, unauthorized, ambiguous or timed out$"):
+                preflight(self.path, self.sha, adb_read)
+
+    def test_timeout_rejected(self):
+        with patch("field_preflight.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired(["adb"], 15)):
+            with self.assertRaisesRegex(ValueError, "timed out"):
+                preflight(self.path, self.sha, adb_read)
