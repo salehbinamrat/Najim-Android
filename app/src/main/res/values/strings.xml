@@ -121,6 +121,9 @@
     <string name="diagnostic_active">استجابة جلسة نشطة</string>
     <string name="diagnostic_logged_out">استجابة جلسة غير متصلة</string>
     <string name="diagnostic_callback_unknown">استجابة JSON غير كافية لتحديد الجلسة</string>
+    <string name="diagnostic_traditional_active">صفحة الحالة التقليدية تؤكد جلسة نشطة</string>
+    <string name="diagnostic_traditional_logged_out">صفحة الحالة التقليدية تؤكد عدم الاتصال</string>
+    <string name="diagnostic_traditional_unknown">صفحة الحالة التقليدية لا تكفي لتحديد الجلسة</string>
     <string name="diagnostic_traditional">تمت محاولة قراءة صفحة الحالة التقليدية</string>
     <string name="diagnostic_unrecognized">استجابة غير معروفة من البوابة</string>
     <string name="session_legacy_option">قراءة الحالة عبر HTTP</string>
