@@ -114,9 +114,15 @@ internal fun FoundationScreen(
                         }, poll = { expected ->
                             if (section == NajimSection.HOME) pollSession(expected) else false
                         }, openLogin = { navigate(NajimSection.LOGIN) })
+                    // Login returns here before asynchronous confirmed-save completion.
+                    // Keep its storage outcome visible without exposing any credentials.
+                    if (profileState.notice in setOf(com.najim.android.storage.ProfileNotice.SAVED,
+                            com.najim.android.storage.ProfileNotice.FULL,
+                            com.najim.android.storage.ProfileNotice.UNAVAILABLE))
+                        ProfileNoticeText(profileState.notice)
                 }
                 NajimSection.CARDS -> {
-                    CardsScreen(network, profileState, selectedProfile, !busy && !galleryActive,
+                    CardsScreen(network, profileState, selectedProfile, operations.canNavigate,
                         select = {
                             if (selectedProfile !== it) form = LoginFormState.empty()
                             selectedProfile = it
