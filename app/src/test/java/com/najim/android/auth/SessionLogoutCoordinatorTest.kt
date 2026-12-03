@@ -82,6 +82,19 @@ class SessionLogoutCoordinatorTest {
         assertEquals(listOf("CB_STATUS","CB_LOGOUT"),f.calls)
     }
 
+    @Test fun transientPreflightRecoversButLogoutIsNeverRepeated() {
+        val f = Fixture(listOf(ExchangeResult.TransportFailure, active, out),
+            protocol = LoginProtocol.HTTP_PAP)
+        assertEquals(LogoutResult.LEGACY_LOGGED_OUT, f.run())
+        assertEquals(listOf("CB_STATUS", "CB_STATUS", "CB_LOGOUT", "CB_STATUS"), f.calls)
+    }
+
+    @Test fun unavailablePreflightDoesNotLogoutOrSwitchContract() {
+        val f = Fixture(listOf(ExchangeResult.TransportFailure, ExchangeResult.TransportFailure))
+        assertEquals(LogoutResult.PREFLIGHT_UNKNOWN, f.run())
+        assertEquals(listOf("CB_STATUS", "CB_STATUS"), f.calls)
+    }
+
     @Test fun deniedLegacyConsentDoesNotReadOrSubmit() {
         val f = Fixture(emptyList(),protocol=LoginProtocol.HTTP_PAP,consent=false)
         assertEquals(LogoutResult.CONSENT_REQUIRED,f.run())
