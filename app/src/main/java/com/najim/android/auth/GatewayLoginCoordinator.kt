@@ -17,13 +17,17 @@ internal class GatewayLoginCoordinator(
 ) {
     fun login(selected: DiscoveryState.Ready, username: String, password: String?): GatewayLoginResult {
         val gate = LoginSubmissionGate()
-        val callback = NajmCallbackFlow(readCallback, { network, request ->
+        fun beforePost(network: DiscoveryState.Ready, fetch: () -> ExchangeResult): ExchangeResult =
+            if (gate.attempted) fetch() else GatewayReadRecovery.read(network, current, fetch, pause)
+        val callback = NajmCallbackFlow({ network -> beforePost(network) { readCallback(network) } }, { network, request ->
             gate.submit { submitCallback(network, request) }
-        }, current, protocol, consent, pause, nowMillis, readChallenge)
+        }, current, protocol, consent, pause, nowMillis, { network ->
+            beforePost(network) { readChallenge(network) }
+        })
         callback.login(selected, username, password)?.let { return it }
         // A future change to the callback path must not enable fallback after a POST.
         if (gate.attempted) return GatewayLoginResult.SESSION_UNVERIFIED
-        return GatewayLoginFlow(readTraditional, { network, request ->
+        return GatewayLoginFlow({ network, page -> beforePost(network) { readTraditional(network, page) } }, { network, request ->
             gate.submit { submitTraditional(network, request) }
         }, current, protocol, consent, pause, nowMillis).login(selected, username, password)
     }
