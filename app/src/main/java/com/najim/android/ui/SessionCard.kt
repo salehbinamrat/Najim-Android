@@ -160,8 +160,10 @@ private fun SessionSnapshot(status: SessionStatus) {
             }
             val m = status.account.metrics
             MetricGroup(R.string.session_balance_group, listOf(
-                MetricValue(R.string.session_remaining, SessionDisplay.amount(m.remainingTotal)),
-                MetricValue(R.string.session_time_left, SessionDisplay.duration(m.timeLeftSeconds)),
+                MetricValue(R.string.session_remaining, if (m.remainingTotalUnlimited && m.remainingTotal == null)
+                    stringResource(R.string.session_unlimited) else SessionDisplay.amount(m.remainingTotal)),
+                MetricValue(R.string.session_time_left, if (m.timeLeftUnlimited && m.timeLeftSeconds == null)
+                    stringResource(R.string.session_unlimited) else SessionDisplay.duration(m.timeLeftSeconds)),
                 MetricValue(R.string.session_remaining_download, SessionDisplay.amount(m.remainingDownload)),
                 MetricValue(R.string.session_remaining_upload, SessionDisplay.amount(m.remainingUpload))
             ))
