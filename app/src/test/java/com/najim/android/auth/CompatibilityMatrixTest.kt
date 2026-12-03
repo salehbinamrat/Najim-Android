@@ -47,7 +47,7 @@ class CompatibilityMatrixTest {
             },
             current = { network },
             protocol = mode,
-            allowInsecureHttp = mode.requiresConsent
+            allowInsecureHttp = mode.requiresConsent, pause = {}, nowMillis = { 0L }
         )
         fun run() = flow.login(wifi, "0012", "1234")
         fun authorize(result: GatewayLoginResult, approval: Boolean = true, legacyApproval: Boolean = true) =
@@ -133,10 +133,14 @@ class CompatibilityMatrixTest {
 
     @Test fun falseSuccessAndConcealedIdentityNeverSave() {
         for (response in listOf(html("OK"), active("00&#8203;12"), active("<span hidden>0012</span>"), loggedOut)) {
-            val f = Fixture(LoginProtocol.HTTPS_PAP, listOf(loggedOut, html(pap), response))
+            val statusReads = if (response === loggedOut) listOf(response, response) else listOf(response)
+            val f = Fixture(LoginProtocol.HTTPS_PAP, listOf(loggedOut, html(pap)) + statusReads)
             val result = f.run()
             assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, result)
             assertNull(f.authorize(result))
+            assertEquals(1, f.calls.count { it == "POST" })
+            assertEquals(statusReads.size + 3, f.calls.size)
+            assertTrue(f.pending.isEmpty())
         }
     }
 
@@ -151,13 +155,13 @@ class CompatibilityMatrixTest {
         }
     }
 
-    @Test fun unavailableRadiusTransportIsNotExpiryAndNeverRetries() {
+    @Test fun unavailableRadiusTransportIsNotExpiryAndNeverResubmits() {
         for (mode in LoginProtocol.entries) {
-            val f = Fixture(mode, listOf(loggedOut, form(mode), ExchangeResult.TransportFailure), ExchangeResult.TransportFailure)
+            val f = Fixture(mode, listOf(loggedOut, form(mode), ExchangeResult.TransportFailure, ExchangeResult.TransportFailure), ExchangeResult.TransportFailure)
             val result = f.run()
             assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, result)
             assertNull(f.authorize(result))
-            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+            assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS", "STATUS"), f.calls)
             assertTrue(f.pending.isEmpty())
         }
     }
@@ -171,11 +175,13 @@ class CompatibilityMatrixTest {
                         active("0013") to GatewayLoginResult.ACCOUNT_MISMATCH,
                         loggedOut to GatewayLoginResult.SESSION_UNVERIFIED,
                         ExchangeResult.TransportFailure to GatewayLoginResult.SESSION_UNVERIFIED)) {
-                    val f = Fixture(mode, listOf(loggedOut, form(mode), after), post)
+                    val statusReads = if (after === loggedOut || after == ExchangeResult.TransportFailure)
+                        listOf(after, after) else listOf(after)
+                    val f = Fixture(mode, listOf(loggedOut, form(mode)) + statusReads, post)
                     val result = f.run()
                     assertEquals(expected, result)
                     assertEquals(expected == matched, f.authorize(result) != null)
-                    assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+                    assertEquals(listOf("STATUS", "LOGIN", "POST") + List(statusReads.size) { "STATUS" }, f.calls)
                     assertTrue(f.pending.isEmpty())
                 }
             }
