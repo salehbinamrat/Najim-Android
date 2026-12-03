@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import subprocess
 
-from field_preflight import candidate, device_info, preflight, adb_read, DEVICE_QUERY
+from field_preflight import candidate, device_info, preflight, adb_read, DEVICE_QUERY, INSTALLED_QUERY
 
 
 class FieldPreflightTest(unittest.TestCase):
@@ -79,3 +79,37 @@ class FieldPreflightTest(unittest.TestCase):
                    side_effect=subprocess.TimeoutExpired(["adb"], 15)):
             with self.assertRaisesRegex(ValueError, "timed out"):
                 preflight(self.path, self.sha, adb_read)
+
+    def test_installed_digest_matches(self):
+        raw = "35\narm64-v8a\n16384\n" + self.sha + "  -\n"
+        with patch("field_preflight.subprocess.run") as run:
+            run.return_value.stdout = raw
+            result = preflight(self.path, self.sha, installed=True)
+            self.assertEqual({"user": 0, "package": "com.najim.android",
+                              "sha256": self.sha, "matches": True}, result["installed_apk"])
+            self.assertEqual("pending", result["field_acceptance"])
+            run.assert_called_once_with(["adb", "shell", "-T", INSTALLED_QUERY],
+                                        capture_output=True, text=True, timeout=15, check=True)
+
+    def test_wrong_installed_digest(self):
+        with self.assertRaisesRegex(ValueError, "Installed APK digest"):
+            preflight(self.path, self.sha,
+                      lambda: "35\narm64-v8a\n16384\n" + "0" * 64 + "  -\n",
+                      installed=True)
+
+    def test_installed_evidence_rejects_missing_or_extra_lines(self):
+        for tail in ("", self.sha + "  -\nextra\n", self.sha + "  /private/path\n",
+                     "not-a-digest  -\n"):
+            with self.subTest(tail=tail), self.assertRaises(ValueError):
+                preflight(self.path, self.sha,
+                          lambda: "35\narm64-v8a\n16384\n" + tail, installed=True)
+
+    def test_installed_option_preserves_default_preflight(self):
+        result = preflight(self.path, self.sha, lambda: "35\narm64-v8a\n16384\n")
+        self.assertNotIn("installed_apk", result)
+
+    def test_installed_adb_failure_is_sanitized(self):
+        with patch("field_preflight.subprocess.run",
+                   side_effect=subprocess.CalledProcessError(1, ["adb"], stderr="private path")):
+            with self.assertRaisesRegex(ValueError, "^ADB unavailable, unauthorized, ambiguous or timed out$"):
+                preflight(self.path, self.sha, installed=True)

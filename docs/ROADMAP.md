@@ -308,3 +308,6 @@ PR81 passed both paths in 47083621651; merged d5f15f1ab675a1cd53df08d8835921d35e
 
 ## Phase 26B — device evidence consistency
 PR82 passed both jobs in 47110735440 and merged e1153708648c22b02846b8dab2bc5a1e45ba7b6b; 637 JVM tests per build combination, seven preflight tests, 281 Maven components/zero OSV matches. Collect SDK, ABI and page size from one noninteractive read-only ADB shell rather than three independent transports; reject partial or extra output and fail without exposing provider error text. Four additional regression tests. No application runtime or permission changes. Field acceptance remains pending; no transition to 27.
+
+## Phase 26C — installed candidate identity
+PR83 passed both jobs in 47115231348 and merged fa0f5578315bffd5f6128e43177ea6b6241b6bf4. Core: 637 JVM tests per build combination, 11 preflight tests, 281 Maven components/zero OSV matches. Add optional read-only --installed check of the exact base APK digest for com.najim.android, Android user 0, in the same ADB transport as device metadata. Reject missing, split, unreadable or mismatched evidence; never install, change permissions, invoke root or declare field acceptance. Five additional regression tests. Actual device verification remains pending; no transition to 27.
