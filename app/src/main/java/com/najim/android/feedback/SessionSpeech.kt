@@ -28,10 +28,12 @@ internal object SessionSpeech {
     fun summary(metrics: SessionMetrics, legacy: Boolean = false): String = listOf(
         if (legacy) "بيانات آخر تحديث عبر اتصال غير مشفر، لا يمكن تأكيد هوية البوابة"
         else "بيانات آخر تحديث للجلسة",
-        "الرصيد المتبقي: " + amount(metrics.remainingTotal),
+        "الرصيد المتبقي: " + if (metrics.remainingTotalUnlimited && metrics.remainingTotal == null)
+            "غير محدود" else amount(metrics.remainingTotal),
         "المتبقي للتنزيل: " + amount(metrics.remainingDownload),
         "المتبقي للرفع: " + amount(metrics.remainingUpload),
-        "الوقت المتبقي: " + duration(metrics.timeLeftSeconds?.takeIf { it > 0L }),
+        "الوقت المتبقي: " + if (metrics.timeLeftUnlimited && metrics.timeLeftSeconds == null)
+            "غير محدود" else duration(metrics.timeLeftSeconds?.takeIf { it > 0L }),
         "مدة الاتصال: " + duration(metrics.uptimeSeconds),
         "إجمالي الاستهلاك: " + amount(SessionDisplay.total(metrics)),
         "التنزيل: " + amount(metrics.downloaded),
