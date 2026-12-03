@@ -311,3 +311,6 @@ PR82 passed both jobs in 47110735440 and merged e1153708648c22b02846b8dab2bc5a1e
 
 ## Phase 26C — installed candidate identity
 PR83 passed both jobs in 47115231348 and merged fa0f5578315bffd5f6128e43177ea6b6241b6bf4. Core: 637 JVM tests per build combination, 11 preflight tests, 281 Maven components/zero OSV matches. Add optional read-only --installed check of the exact base APK digest for com.najim.android, Android user 0, in the same ADB transport as device metadata. Reject missing, split, unreadable or mismatched evidence; never install, change permissions, invoke root or declare field acceptance. Five additional regression tests. Actual device verification remains pending; no transition to 27.
+
+## Phase 26 — field failure remediation
+PR84 passed 47118252886, merged 30f5a22e204d97e9ad31e87589052d7cff5fa83f; main push 47127319210 succeeded. Owner reported eight failed field scenarios; exact candidate and diagnostic evidence missing. Fix local interaction lock during read-only status and capture sanitized actual traditional fallback result; three additional JVM regression tests. No automatic credential retry, TLS bypass, storage verification bypass or router changes. Actual root causes and field recovery remain unverified. Do not proceed to 27.
