@@ -29,6 +29,8 @@ internal object SessionSpeech {
         if (legacy) "بيانات آخر تحديث عبر اتصال غير مشفر، لا يمكن تأكيد هوية البوابة"
         else "بيانات آخر تحديث للجلسة",
         "الرصيد المتبقي: " + amount(metrics.remainingTotal),
+        "المتبقي للتنزيل: " + amount(metrics.remainingDownload),
+        "المتبقي للرفع: " + amount(metrics.remainingUpload),
         "الوقت المتبقي: " + duration(metrics.timeLeftSeconds?.takeIf { it > 0L }),
         "مدة الاتصال: " + duration(metrics.uptimeSeconds),
         "إجمالي الاستهلاك: " + amount(SessionDisplay.total(metrics)),
