@@ -29,7 +29,9 @@ internal class GatewayLoginFlow(
     private val submit: (DiscoveryState.Ready, Preparation.Ready) -> ExchangeResult,
     private val current: () -> DiscoveryState,
     private val protocol: LoginProtocol = LoginProtocol.HTTPS_PAP,
-    private val allowInsecureHttp: Boolean = false
+    private val allowInsecureHttp: Boolean = false,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     fun login(selected: DiscoveryState.Ready, username: String, password: String?): GatewayLoginResult {
         val initial = LoginRequest.validateInput(selected, current(), username, password, protocol, allowInsecureHttp)
@@ -77,17 +79,40 @@ internal class GatewayLoginFlow(
             return if (posted is ExchangeResult.Received) GatewayLoginResult.REQUEST_REJECTED
             else GatewayLoginResult.SESSION_UNVERIFIED
 
-        // Independent local status fetch; never follow the POST redirect.
-        if (current() != selected) return GatewayLoginResult.SESSION_UNVERIFIED
-        val after = read(selected, GatewayPage.STATUS)
-        if (after !is ExchangeResult.Received) return GatewayLoginResult.SESSION_UNVERIFIED
-        val observed = parse(origin, GatewayPage.STATUS, after)
-        return when (SessionVerifier.evaluate(selected, current(), username, form, observed)) {
-            SessionEvidence.MATCHING_STATUS -> if (protocol.requiresConsent)
-                GatewayLoginResult.LEGACY_MATCHING_SESSION else GatewayLoginResult.MATCHING_SESSION
-            SessionEvidence.ACCOUNT_MISMATCH -> GatewayLoginResult.ACCOUNT_MISMATCH
-            else -> GatewayLoginResult.SESSION_UNVERIFIED
+        // Independent local GET only. Accounting may lag behind an accepted POST.
+        // Recheck only explicit logged-out or transient transport failure; never
+        // retry the credential POST or accept an unknown or mismatched account.
+        val started = nowMillis()
+        for (delay in listOf(0L, 950L)) {
+            if (current() != selected || nowMillis() - started + delay >= CONFIRM_BUDGET_MS)
+                return GatewayLoginResult.SESSION_UNVERIFIED
+            if (delay > 0) try { pause(delay) } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return GatewayLoginResult.SESSION_UNVERIFIED
+            }
+            if (current() != selected || nowMillis() - started >= CONFIRM_BUDGET_MS)
+                return GatewayLoginResult.SESSION_UNVERIFIED
+            val after = read(selected, GatewayPage.STATUS)
+            if (current() != selected || nowMillis() - started >= CONFIRM_BUDGET_MS)
+                return GatewayLoginResult.SESSION_UNVERIFIED
+            if (after == ExchangeResult.TransportFailure) continue
+            if (after !is ExchangeResult.Received) return GatewayLoginResult.SESSION_UNVERIFIED
+            val observed = parse(origin, GatewayPage.STATUS, after)
+            when (SessionVerifier.evaluate(selected, current(), username, form, observed)) {
+                SessionEvidence.MATCHING_STATUS -> return if (protocol.requiresConsent)
+                    GatewayLoginResult.LEGACY_MATCHING_SESSION else GatewayLoginResult.MATCHING_SESSION
+                SessionEvidence.ACCOUNT_MISMATCH -> return GatewayLoginResult.ACCOUNT_MISMATCH
+                SessionEvidence.NO_MATCHING_STATUS -> {
+                    if (!SessionRedirect.loggedOut(origin, after)) return GatewayLoginResult.SESSION_UNVERIFIED
+                }
+                else -> return GatewayLoginResult.SESSION_UNVERIFIED
+            }
         }
+        return GatewayLoginResult.SESSION_UNVERIFIED
+    }
+
+    private companion object {
+        const val CONFIRM_BUDGET_MS = 18_000L
     }
 
     private fun preparationFailure(reason: PreparationError): GatewayLoginResult = when (reason) {

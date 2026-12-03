@@ -22,6 +22,8 @@ class GatewayLoginFlowTest {
         val calls = mutableListOf<String>()
         var state: DiscoveryState = wifi
         var onSubmit: () -> Unit = {}
+        var onPause: () -> Unit = {}
+        var clock = 0L
         private val flow = GatewayLoginFlow(
             read = { selected, page ->
                 assertEquals(wifi, selected)
@@ -35,7 +37,7 @@ class GatewayLoginFlowTest {
                 onSubmit()
                 post
             },
-            current = { state }
+            current = { state }, pause = { onPause() }, nowMillis = { clock }
         )
         fun run(user: String = "00Ab") = flow.login(wifi, user, null)
     }
@@ -43,6 +45,38 @@ class GatewayLoginFlowTest {
     @Test fun fullSequenceUsesLocalStatusNotPostRedirect() {
         val f = Fixture(wifi, listOf(loggedOut, login, status("00Ab")), accepted)
         assertEquals(GatewayLoginResult.MATCHING_SESSION, f.run("٠٠Ab"))
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun delayedAccountingConfirmsWithOnePost() {
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut, status("00Ab")), accepted)
+        assertEquals(GatewayLoginResult.MATCHING_SESSION, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS", "STATUS"), f.calls)
+    }
+
+    @Test fun transientReadFailureCanRecoverWithoutResubmission() {
+        val f = Fixture(wifi, listOf(loggedOut, login, ExchangeResult.TransportFailure, status("00Ab")), accepted)
+        assertEquals(GatewayLoginResult.MATCHING_SESSION, f.run())
+        assertEquals(1, f.calls.count { it == "POST" })
+    }
+
+    @Test fun changedNetworkDuringWaitStopsBeforeSecondRead() {
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut), accepted)
+        f.onPause = { f.state = DiscoveryState.NoWifi }
+        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun unknownStatusCannotTriggerSecondRead() {
+        val f = Fixture(wifi, listOf(loggedOut, login, html("unknown")), accepted)
+        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+    }
+
+    @Test fun elapsedBudgetStopsBeforeSecondRead() {
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut), accepted)
+        f.onPause = { f.clock = 18_000L }
+        assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
         assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
     }
 
@@ -98,9 +132,9 @@ class GatewayLoginFlowTest {
     }
 
     @Test fun lostPostResponseNeverRetries() {
-        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut), ExchangeResult.TransportFailure)
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut, loggedOut), ExchangeResult.TransportFailure)
         assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
-        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS", "STATUS"), f.calls)
     }
 
     @Test fun lostOrOversizedPostResponseCanConfirmOnlyByIndependentStatus() {
@@ -118,9 +152,9 @@ class GatewayLoginFlowTest {
     }
 
     @Test fun ambiguousPostWithFailedStatusRemainsUnverified() {
-        val f = Fixture(wifi, listOf(loggedOut, login, ExchangeResult.TransportFailure), ExchangeResult.ResponseTooLarge)
+        val f = Fixture(wifi, listOf(loggedOut, login, ExchangeResult.TransportFailure, ExchangeResult.TransportFailure), ExchangeResult.ResponseTooLarge)
         assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
-        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS"), f.calls)
+        assertEquals(listOf("STATUS", "LOGIN", "POST", "STATUS", "STATUS"), f.calls)
     }
 
     @Test fun ambiguousPostAfterNetworkChangeDoesNotReadNewNetwork() {
@@ -166,7 +200,7 @@ class GatewayLoginFlowTest {
     }
 
     @Test fun http200AloneDoesNotProveSuccess() {
-        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut), html("OK"))
+        val f = Fixture(wifi, listOf(loggedOut, login, loggedOut, loggedOut), html("OK"))
         assertEquals(GatewayLoginResult.SESSION_UNVERIFIED, f.run())
     }
 
