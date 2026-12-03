@@ -13,7 +13,13 @@ internal class ScreenOperationState(attempt: LoginAttemptState, session: Session
     val otherBusy = loginBusy || sessionBusy || profileBusy
     val busy = otherBusy || voiceBusy
     val galleryActive = gallery != GalleryState.Idle
-    val canNavigate = !busy && !galleryActive
+    // Read-only status GET must not freeze local navigation, typing or recognition.
+    // Login/logout still require the full idle gate.
+    private val localOtherBusy = loginBusy || session == SessionViewState.Cancelling ||
+        session == SessionViewState.LoggingOut || profileBusy
+    val localBusy = localOtherBusy || voiceBusy
+    val canNavigate = !localBusy && !galleryActive
     val canEdit = canNavigate
-    val canListen = !otherBusy && !galleryActive
+    val canListen = !localOtherBusy && !galleryActive
+    val canStartNetwork = !busy && !galleryActive
 }
