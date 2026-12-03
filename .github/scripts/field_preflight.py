@@ -39,20 +39,26 @@ def device_info(sdk, abilist, page, arch):
     return {"sdk": int(sdk), "required_abi": ABI[arch], "page_size": int(page)}
 
 
-def adb_read(*args):
+DEVICE_QUERY = "getprop ro.build.version.sdk && getprop ro.product.cpu.abilist && getconf PAGE_SIZE"
+
+
+def adb_read():
     try:
-        result = subprocess.run(["adb", "shell", *args], capture_output=True,
+        result = subprocess.run(["adb", "shell", "-T", DEVICE_QUERY], capture_output=True,
                                 text=True, timeout=15, check=True)
     except (OSError, subprocess.SubprocessError, UnicodeError):
         raise ValueError("ADB unavailable, unauthorized, ambiguous or timed out") from None
-    return result.stdout.strip()
+    return result.stdout
 
 
 def preflight(path, expected, read=adb_read):
     apk = candidate(path, expected)
-    device = device_info(read("getprop", "ro.build.version.sdk"),
-                         read("getprop", "ro.product.cpu.abilist"),
-                         read("getconf", "PAGE_SIZE"), apk["architecture"])
+    # One shell transport prevents evidence being combined from different devices
+    # if the connected device changes between separate ADB commands.
+    fields = read().splitlines()
+    if len(fields) != 3:
+        raise ValueError("Incomplete or unexpected device metadata")
+    device = device_info(*fields, apk["architecture"])
     return {"status": "preflight-only", "field_acceptance": "pending",
             "apk": apk, "device": device}
 
