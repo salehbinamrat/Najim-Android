@@ -105,4 +105,21 @@ class PortalPreflightReadTest {
             assertTrue(replies.isEmpty())
         }
     }
+    @Test fun recoveredStatusRetainsExplicitUnlimitedQuotaAndExactAccount() {
+        val reported = ExchangeResult.Received(200,
+            """{"action":"onStatusQuery","logged_in":"yes","username":"0012","remain_bytes_total":"unlimited","session_time_left":"غير محدود","bytes_in":"0","bytes_out":"456"}""".toByteArray())
+        var reads = 0
+        val result = PortalPreflightRead.callback(wifi, { wifi }, {
+            if (++reads == 1) ExchangeResult.TransportFailure else reported
+        }, {}, { 0L })
+        val session = NajmCallback.status(result, true) as SessionStatus.Active
+        assertEquals(2, reads)
+        assertEquals("0012", session.account.username)
+        assertTrue(session.account.metrics.remainingTotalUnlimited)
+        assertTrue(session.account.metrics.timeLeftUnlimited)
+        assertNull(session.account.metrics.remainingTotal)
+        assertNull(session.account.metrics.timeLeftSeconds)
+        assertEquals(0L, session.account.metrics.uploaded?.exactBytes)
+        assertEquals(456L, session.account.metrics.downloaded?.exactBytes)
+    }
 }

@@ -153,6 +153,7 @@
     <string name="session_upload">الرفع في الجلسة</string>
     <string name="session_remaining_download">رصيد التنزيل المتبقي</string>
     <string name="session_remaining_upload">رصيد الرفع المتبقي</string>
+    <string name="session_unlimited">غير محدود</string>
     <string name="session_not_reported">غير متاح من البوابة</string>
     <string name="session_unavailable">تعذر الاتصال بالبوابة بهذه الطريقة. إذا كانت الشبكة لا تدعم HTTPS، جرب قراءة الحالة عبر HTTP. لا يعني ذلك انتهاء الجلسة.</string>
     <string name="session_unknown">تعذر تحديد حالة الجلسة من الاستجابة.</string>

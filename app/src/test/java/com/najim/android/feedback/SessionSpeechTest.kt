@@ -62,4 +62,10 @@ class SessionSpeechTest {
         assertTrue(speech.contains("المتبقي للرفع: 42 بايت"))
         assertTrue(speech.contains("المتبقي للتنزيل: نحو 2 جيجابايت"))
     }
+    @Test fun unlimitedQuotaSpokenOnlyWhenExplicit() {
+        val speech = SessionSpeech.summary(SessionMetrics(remainingTotalUnlimited = true, timeLeftUnlimited = true))
+        assertTrue(speech.contains("الرصيد المتبقي: غير محدود"))
+        assertTrue(speech.contains("الوقت المتبقي: غير محدود"))
+        assertFalse(SessionSpeech.summary(SessionMetrics()).contains("غير محدود"))
+    }
 }
