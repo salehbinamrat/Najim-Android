@@ -16,7 +16,11 @@ internal object WifiNetworkResolver {
         if (initialVpn) return Snapshot(DiscoveryState.VpnBlocked, null, true)
         if (active != null && activeCaps == null)
             return Snapshot(DiscoveryState.Unavailable, null, false)
-        val candidates = cm.allNetworks.mapNotNull { network ->
+        val activeIsWifi = activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        // Prefer the directly observed default Wi-Fi. Enumeration is needed only
+        // for captive Wi-Fi when Android selects cellular (or no default route).
+        val networks = if (activeIsWifi && active != null) listOf(active) else cm.allNetworks.toList()
+        val candidates = networks.mapNotNull { network ->
             val caps = cm.getNetworkCapabilities(network) ?: return@mapNotNull null
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
@@ -34,7 +38,7 @@ internal object WifiNetworkResolver {
             (activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ==
                 capsAfter?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
         val state = WifiSelector.select(candidates.map { it.second }, active?.networkHandle,
-            vpnActive, activeStable)
+            vpnActive, activeStable, activeIsWifi)
         val network = (state as? DiscoveryState.Ready)?.let { ready ->
             candidates.firstOrNull { it.second.id == ready.networkId }?.first
         }

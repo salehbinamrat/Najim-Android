@@ -26,6 +26,20 @@ class WifiSelectorTest {
         assertEquals(DiscoveryState.Ready(2L, "10.0.3.1"), WifiSelector.select(listOf(first, sameGateway), 2L))
         assertEquals(DiscoveryState.AmbiguousWifi, WifiSelector.select(listOf(first, sameGateway), 9L))
     }
+    @Test fun knownActiveWifiMissingCannotSelectOtherWifi() {
+        assertEquals(DiscoveryState.Unavailable,
+            WifiSelector.select(listOf(second), 1L, activeIsWifi = true))
+        assertEquals(DiscoveryState.Unavailable,
+            WifiSelector.select(emptyList(), 1L, activeIsWifi = true))
+    }
+    @Test fun knownActiveWifiWithNoGatewayCannotSelectAlternative() {
+        assertEquals(DiscoveryState.NoGateway,
+            WifiSelector.select(listOf(WifiLink(1L, emptyList()), second), 1L, activeIsWifi = true))
+    }
+    @Test fun knownActiveWifiWinsEvenWhenOtherWifiIsVisible() {
+        assertEquals(DiscoveryState.Ready(1L, "10.0.3.1"),
+            WifiSelector.select(listOf(first, second), 1L, activeIsWifi = true))
+    }
     @Test fun noWifi() = assertEquals(DiscoveryState.NoWifi, WifiSelector.select(emptyList(), 9L))
     @Test fun activeWifiPreferred() = assertEquals(DiscoveryState.Ready(2L, "192.168.88.1"), WifiSelector.select(listOf(first, second), 2L))
     @Test fun cellularDefaultDoesNotHideWifi() = assertEquals(DiscoveryState.Ready(1L, "10.0.3.1"), WifiSelector.select(listOf(first), 9L))

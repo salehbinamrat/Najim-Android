@@ -17,13 +17,17 @@ internal data class WifiLink(val id: Long, val defaultIpv4Gateways: List<String>
 
 internal object WifiSelector {
     fun select(links: List<WifiLink>, activeId: Long?, vpnActive: Boolean = false,
-               activeStable: Boolean = true): DiscoveryState {
+               activeStable: Boolean = true, activeIsWifi: Boolean = false): DiscoveryState {
         // Discovery and transport share this policy. A VPN or changing default
         // network must never publish a usable route from an inconsistent snapshot.
         if (vpnActive) return DiscoveryState.VpnBlocked
         if (!activeStable) return DiscoveryState.Unavailable
         if (links.map { it.id }.distinct().size != links.size) return DiscoveryState.AmbiguousWifi
-        val wifi = links.firstOrNull { it.id == activeId } ?: when (links.size) {
+        // A known active Wi-Fi that vanished from the route snapshot must not
+        // silently select a different Wi-Fi, even if exactly one remains.
+        val activeWifi = links.firstOrNull { it.id == activeId }
+        if (activeIsWifi && activeWifi == null) return DiscoveryState.Unavailable
+        val wifi = activeWifi ?: when (links.size) {
             0 -> return DiscoveryState.NoWifi
             1 -> links.single()
             else -> return DiscoveryState.AmbiguousWifi

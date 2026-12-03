@@ -314,3 +314,6 @@ PR83 passed both jobs in 47115231348 and merged fa0f5578315bffd5f6128e43177ea6b6
 
 ## Phase 26 — field failure remediation
 PR84 passed 47118252886, merged 30f5a22e204d97e9ad31e87589052d7cff5fa83f; main push 47127319210 succeeded. Owner reported eight failed field scenarios; exact candidate and diagnostic evidence missing. Fix local interaction lock during read-only status and capture sanitized actual traditional fallback result; three additional JVM regression tests. No automatic credential retry, TLS bypass, storage verification bypass or router changes. Actual root causes and field recovery remain unverified. Do not proceed to 27.
+
+## Phase 26-R2 — active Wi-Fi route selection
+PR85 passed 47131916048 and merged a1e34b975b91b16a6a7526d803aae713d68f17bb; 640 JVM tests per build combination, zero OSV matches. Use the directly observed active Wi-Fi network instead of enumerating all networks when it is the default; fail closed if known active Wi-Fi is absent from the candidate snapshot. Retain captive Wi-Fi discovery with cellular default, default-route stability and VPN blocking. Three additional JVM regression tests. No credentials, new permissions, router changes, or actual field acceptance. No transition to 27.
