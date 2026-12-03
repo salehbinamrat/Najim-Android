@@ -133,6 +133,7 @@
     <string name="session_http_read_confirm">سيقرأ التطبيق صفحة الحالة المحلية فقط، دون إرسال رقم الكرت أو كلمة المرور. الاتصال غير مشفر وقد تكون البيانات غير موثوقة. هل توافق لهذه المرة؟</string>
     <string name="session_http_read_button">قراءة الحالة الآن</string>
     <string name="login_protocol_help">HTTP PAP هو الخيار الأول لصفحات نجم نت المرفقة. اختر HTTPS للبوابات الآمنة أو HTTP CHAP للبوابات التي تتطلبه. إرسال بيانات الدخول عبر HTTP يحتاج موافقتك لكل محاولة.</string>
+    <string name="login_wait_status">جار فحص حالة الاتصال. يمكنك إدخال الكرت أو استخدام الصوت الآن، ويصبح تسجيل الدخول متاحاً بعد انتهاء الفحص. للإلغاء ارجع إلى الرئيسية.</string>
     <string name="session_loading">جار جلب حالة الجلسة…</string>
     <string name="session_cancelling">جار إيقاف التحديث…</string>
     <string name="session_cancel">إلغاء التحديث</string>
