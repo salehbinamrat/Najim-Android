@@ -138,7 +138,7 @@ internal class NajmCallbackFlow(
             PreparationError.INSECURE_HTTP_NOT_APPROVED -> GatewayLoginResult.INSECURE_HTTP_NOT_APPROVED
             else -> GatewayLoginResult.INVALID_INPUT
         }
-        val baseline = read(selected)
+        val baseline = PortalPreflightRead.callback(selected, current, read, pause, nowMillis)
         if (current() != selected || baseline == ExchangeResult.NetworkChanged) return GatewayLoginResult.NETWORK_CHANGED
         val initialStatus = NajmCallback.status(baseline, protocol.requiresConsent)
         if (current() != selected) return GatewayLoginResult.NETWORK_CHANGED
