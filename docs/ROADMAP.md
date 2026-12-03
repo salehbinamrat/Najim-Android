@@ -301,3 +301,7 @@ Phase 25D remediation 1: run 46985799454 found 50 advisory matches across 281 co
 
 ## Phase 25E — security evidence review
 PR80 passed 47052399172 and merged c1409c6b7269c6a41edd0cbd6387621e25666688: 281 Maven components / zero OSV matches, 637 JVM tests per variant/build. Bind scan report to inventory and scope SHA-256; verify complete exact scope coverage, union and clean count; eight Python tests. Remove unreachable Kotlin null branch warning. Record residual risks in SECURITY-AUDIT.md. No claim of signed provenance, field acceptance or full MASVS compliance. Next 26 physical acceptance after successful CI.
+
+
+## Phase 26A — field preflight preparation
+PR81 passed both paths in 47083621651; merged d5f15f1ab675a1cd53df08d8835921d35ee4c624. Main push 47090890487 also passed both jobs. Phase 25E Core: 281 Maven components, 17 scopes, zero OSV matches, 637 JVM tests per build combination. Correct stale Kotlin version in README. Add local read-only field preflight (trusted APK digest, supported SDK/ABI and page size), seven regression tests in Core and Release discovery, and first field batch F01–F06 in existing FIELD-ACCEPTANCE.md. No new app dependency, permission, router change, installation or signing. Preflight is not signature verification or runtime acceptance. All field gates remain pending; no transition to 27 until actual acceptance.

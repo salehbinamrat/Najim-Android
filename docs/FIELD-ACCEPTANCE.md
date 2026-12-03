@@ -89,3 +89,27 @@ Use disposable test accounts and devices; verify cloud backup/restore and device
 
 ## Phase 25E — residual security acceptance (pending)
 Static gates are prerequisites, not substitutes for physical tests. Record exact APK hash, device/OS, RouterOS and portal version, synthetic account, expected/observed outcome and sanitized evidence for each case. Test TLS failures, network switching and no replay, legacy consent, encrypted vault and upgrade/restart, OEM backup/transfer, audio privacy and lifecycle, optional permissions and screen protection. Do not use actual subscriber credentials or alter production routers. Artifact provenance/verification, license review and production signing remain release gates.
+
+
+## Phase 26A — تجهيز الفحص الميداني (لا يمثل اعتماداً)
+1. استخدم جهاز اختبار وشبكة مختبر مصرحاً بها وكروتاً اصطناعية فقط. لا تنشر سجلات تحتوي على معرف جهاز أو كرت أو كلمة مرور أو عنوان شبكة خاص.
+2. اختر APK واحداً وبصمته من نفس التشغيل الناجح عبر GitHub الموثوق. للتجربة الأولية استخدم Debug؛ للاعتماد النهائي استخدم Release موقعاً من المالك ومدققاً بالأداة القائمة verify_signed_release.py. لا تثبت Release غير موقع. لا تعتمد بصمة ملف ZIP بدلاً من بصمة APK.
+3. فعّل ADB على جهاز الاختبار فقط ووصل جهازاً واحداً مصرحاً به. تحقق من التوقيع عبر apksigner verify --verbose --print-certs، وقارن شهادة Release بتسجيل المالك المستقل. لا تحذف نسخة قائمة أو بياناتها لتجاوز تعارض التوقيع.
+4. نفذ من جذر المستودع (استبدل القيمة ببصمة APK الحقيقية):
+```sh
+python3 .github/scripts/field_preflight.py /path/to/Najim-full-arm64-debug.apk --sha256 EXPECTED_APK_SHA256
+```
+الأداة تتحقق من اسم النسخة وبصمتها، SDK >= 24 وABI المدعوم وحجم الصفحة 4096/16384 عبر أوامر ADB للقراءة فقط. لا تثبت ولا تشغل التطبيق، ولا تقرأ رقم الجهاز أو سجلات التطبيق. النتيجة preflight-only لا تثبت سلامة التوقيع أو محتوى APK أو التطبيق المثبت أو نجاح أي وظيفة. إذا تعذر الوصول للجهاز أو اختلفت البصمة أو المعمارية، توقف وعالج السبب.
+5. بعد التحقق من التوقيع والبصمة، ثبت النسخة يدوياً على جهاز الاختبار فقط. سجل التاريخ والـ commit ورقم التشغيل والبصمة ونسخة Android والمعمارية وحجم الصفحة ونسخة RouterOS/البوابة، دون معرفات شخصية.
+
+### أول دفعة اختبارات وظيفية
+| المعرف | الخطوة | شرط النجاح | الحالة |
+|---|---|---|---|
+| F01 | فتح التطبيق على شبكة المختبر وجلسة موجودة | تظهر حالة الجلسة الصحيحة دون POST تلقائي | Pending |
+| F02 | دخول باسم المستخدم فقط | نتيجة متوافقة مع حساب الاختبار دون تكرار POST | Pending |
+| F03 | دخول باسم المستخدم وكلمة المرور | تحقق الجلسة المستقل ورفض البيانات غير الصالحة | Pending |
+| F04 | قراءة الرصيد والاستهلاك والوقت | مطابقة القيم الفعلية؛ المجهول لا يتحول إلى صفر | Pending |
+| F05 | إدخال صوتي عربي بأصفار بادئة | مراجعة يدوية صحيحة، لا إرسال تلقائي، معالجة غياب النموذج/الإذن | Pending |
+| F06 | خروج وتبديل الشبكة | لا بيانات جلسة قديمة ولا إعادة إرسال اعتماد | Pending |
+
+لكل حالة سجل المتوقع والمشاهد وPASS/FAIL/BLOCKED ومرجع دليل منزوع الأسرار. اختبارات Debug استكشافية فقط؛ أعد الحالات المطلوبة على الحزم النهائية الموقعة. لا تحل الدفعة الأولى محل مصفوفة القبول الكاملة أعلاه. لا انتقال إلى 27 قبل اعتماد 26 الفعلي. الأداة نفسها لا تكتب سجل قبول ولا تمنح اعتماداً.

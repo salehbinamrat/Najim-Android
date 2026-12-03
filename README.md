@@ -5,7 +5,7 @@
 اكتشاف Wi-Fi والبوابة، مصادقة HTTPS PAP وHTTP PAP/CHAP بموافقة، قراءة OCR وQR والصور، إدارة الجلسة، وخمسة كروت لكل شبكة بتخزين مشفر وحذف يدوي أو تلقائي. التوافق الميداني غير مثبت بعد.
 
 ## البناء التجريبي
-JDK 17، Gradle 8.11.1، AGP 8.10.1، Kotlin 2.2.21، Android SDK 35.
+JDK 17، Gradle 8.11.1، AGP 8.10.1، Kotlin 2.4.21، Android SDK 35.
 - Full: OCR وQR مدمجان.
 - Lite: OCR عبر نموذج محلي توفره خدمات Google Play، وقد يلزم تنزيله؛ QR مدمج.
 - ARM32: armeabi-v7a. ARM64: arm64-v8a.
@@ -14,8 +14,8 @@ JDK 17، Gradle 8.11.1، AGP 8.10.1، Kotlin 2.2.21، Android SDK 35.
 bash .github/scripts/verify-variants.sh
 gradle :app:assembleFullArm32Debug :app:assembleFullArm64Debug :app:assembleLiteArm32Debug :app:assembleLiteArm64Debug
 ```
-CI يستهدف أربعة APK تجريبية بتوقيع debug فقط وSHA-256. لا دمج قبل نجاح المسارين. لا نشر إنتاج قبل توقيع المالك واختبارات الأجهزة والراوترات. لا Gradle Wrapper حتى الآن؛ CI يستخدم Gradle محددا.
-انظر docs/ROADMAP.md وdocs/RELEASE.md. لا نسخ لأكواد أو أصول NetPass. رخصة التوزيع بانتظار اختيار المالك.
+CI ينتج أربعة APK تجريبية بتوقيع debug وأربعة Release غير موقعة، مع SHA-256 لكل مجموعة. لا دمج قبل نجاح المسارين. لا نشر إنتاج قبل توقيع المالك واختبارات الأجهزة والراوترات. لا Gradle Wrapper حتى الآن؛ CI يستخدم Gradle محددا.
+انظر docs/ROADMAP.md وdocs/RELEASE.md و[خطة الاختبارات الميدانية](docs/FIELD-ACCEPTANCE.md). لا نسخ لأكواد أو أصول NetPass. رخصة التوزيع بانتظار اختيار المالك.
 
 
 ## Release candidates
