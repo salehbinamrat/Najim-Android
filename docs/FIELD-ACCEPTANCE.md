@@ -85,3 +85,7 @@ Use synthetic accounts on an isolated authorized test network. Verify no credent
 
 ## Phase 25C — backup privacy acceptance (pending)
 Use disposable test accounts and devices; verify cloud backup/restore and device-to-device transfer on API24–30 and API31+ OEM implementations do not restore vault or application settings. Verify app upgrades using the same signature retain local records, no data loss on ordinary restart, and unreadable/missing key fails closed. No production cards, keys, or device reset. Source rules and packaged references are not proof of runtime OEM enforcement.
+
+
+## Phase 25E — residual security acceptance (pending)
+Static gates are prerequisites, not substitutes for physical tests. Record exact APK hash, device/OS, RouterOS and portal version, synthetic account, expected/observed outcome and sanitized evidence for each case. Test TLS failures, network switching and no replay, legacy consent, encrypted vault and upgrade/restart, OEM backup/transfer, audio privacy and lifecycle, optional permissions and screen protection. Do not use actual subscriber credentials or alter production routers. Artifact provenance/verification, license review and production signing remain release gates.

@@ -167,7 +167,6 @@ internal fun FoundationScreen(
                     VoucherInput.Error.WHITESPACE -> R.string.error_whitespace
                     VoucherInput.Error.CONTROL_CHARACTER -> R.string.error_control
                     VoucherInput.Error.TOO_LONG -> R.string.error_length
-                    null -> R.string.error_empty
                 }))
             }
             key(network, selectedProfile) {
