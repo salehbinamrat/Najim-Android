@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """CI only: query public Maven coordinates; never send source, secrets or user data."""
+import hashlib
 import json
 import pathlib
 import re
@@ -126,9 +127,16 @@ def audit(path):
     report_path = path.parent / "osv-results.json"
     # Never leave a previous successful report as evidence after a failed scan.
     report_path.write_text(json.dumps({"status": "incomplete"}) + "\n", encoding="utf-8")
+    inventory_digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    scopes_path = path.parent / "scopes.tsv"
+    scopes_digest = hashlib.sha256(scopes_path.read_bytes()).hexdigest() if scopes_path.exists() else None
     components = read_components(path)
     findings = scan(components)
-    report = {"status": "findings" if findings else "no-known-findings",
+    if hashlib.sha256(path.read_bytes()).hexdigest() != inventory_digest or (
+            scopes_digest is not None and hashlib.sha256(scopes_path.read_bytes()).hexdigest() != scopes_digest):
+        raise ValueError("Dependency inventory changed during scan")
+    report = {"inventory_sha256": inventory_digest, "scopes_sha256": scopes_digest,
+              "status": "findings" if findings else "no-known-findings",
               "components_checked": len(components),
               "findings": [{"package": p, "version": v, "id": i}
                            for p, v, i in sorted(findings)]}

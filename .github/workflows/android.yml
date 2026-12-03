@@ -37,8 +37,14 @@ jobs:
         run: bash .github/scripts/verify-variants.sh
       - name: Resolve dependency inventory
         run: bash .github/scripts/gradle-ci.sh :app:writeDependencyInventory
+      - name: Test security evidence rules
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_audit_dependencies.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_verify_security_evidence.py'
       - name: Check known dependency advisories (OSV)
         run: python3 .github/scripts/audit-dependencies.py app/build/reports/dependency-audit/components.tsv
+      - name: Verify complete security evidence
+        run: python3 .github/scripts/verify_security_evidence.py app/build/reports/dependency-audit
       - name: Upload diagnostics even on verification failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
