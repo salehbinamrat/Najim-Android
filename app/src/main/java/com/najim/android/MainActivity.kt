@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
             main.post {
                 if (started && !isDestroyed && discoveryState.value == selected && !cancelled() &&
                     sessionState.value == SessionViewState.Loading) {
-                    statusDiagnostics.value = (statusDiagnostics.value + report).takeLast(2)
+                    statusDiagnostics.value = (statusDiagnostics.value + report).takeLast(4)
                 }
             }
         }

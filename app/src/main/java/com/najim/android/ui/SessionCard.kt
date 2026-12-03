@@ -235,6 +235,9 @@ private fun StatusDiagnostics(reports: List<GatewayDiagnostic>, allowCopy: () ->
             GatewayDiagnostic.Kind.CALLBACK_UNKNOWN -> R.string.diagnostic_callback_unknown
             GatewayDiagnostic.Kind.TRADITIONAL -> R.string.diagnostic_traditional
             GatewayDiagnostic.Kind.UNRECOGNIZED -> R.string.diagnostic_unrecognized
+            GatewayDiagnostic.Kind.TRADITIONAL_ACTIVE -> R.string.diagnostic_traditional_active
+            GatewayDiagnostic.Kind.TRADITIONAL_LOGGED_OUT -> R.string.diagnostic_traditional_logged_out
+            GatewayDiagnostic.Kind.TRADITIONAL_UNKNOWN -> R.string.diagnostic_traditional_unknown
         })
         report.protocol.scheme.uppercase(java.util.Locale.ROOT) + ": " + reason +
             (report.httpCode?.let { " (HTTP $it)" } ?: "")

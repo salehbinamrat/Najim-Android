@@ -18,8 +18,8 @@ internal class InteractiveActionPolicy(
     private val network = local && current is DiscoveryState.Ready
     private val operations = ScreenOperationState(attempt, session, profileBusy, voiceBusy, gallery)
     val localIdle = local && operations.canNavigate
-    val networkIdle = network && operations.canNavigate
-    val confirmImage = local && !operations.busy && gallery is GalleryState.Candidate
+    val networkIdle = network && operations.canStartNetwork
+    val confirmImage = local && !operations.localBusy && gallery is GalleryState.Candidate
     val cancelImage = local && operations.galleryActive
     val cancelLogin = network && attempt == LoginAttemptState.Running
     val clearSession = network && !operations.loginBusy && !profileBusy && !voiceBusy &&

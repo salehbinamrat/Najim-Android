@@ -22,4 +22,17 @@ class GatewayDiagnosticTest {
         assertEquals(GatewayDiagnostic.Kind.CALLBACK_UNKNOWN,
             GatewayDiagnostic.from(LoginProtocol.HTTP_PAP, ExchangeResult.Received(200, byteArrayOf()), SessionStatus.Unknown, false).kind)
     }
+    @Test fun traditionalEvidenceReportsActualStatusWithoutRawContent() {
+        val response = ExchangeResult.Received(200, "private-account".toByteArray())
+        val report = GatewayDiagnostic.fromTraditional(LoginProtocol.HTTP_PAP, response, SessionStatus.Unknown)
+        assertEquals(GatewayDiagnostic.Kind.TRADITIONAL_UNKNOWN, report.kind)
+        assertEquals(200, report.httpCode)
+        assertFalse(report.toString().contains("private-account"))
+        assertEquals(GatewayDiagnostic.Kind.TRADITIONAL_LOGGED_OUT,
+            GatewayDiagnostic.fromTraditional(LoginProtocol.HTTP_PAP, response, SessionStatus.LoggedOut).kind)
+        assertEquals(GatewayDiagnostic.Kind.NO_RESPONSE,
+            GatewayDiagnostic.fromTraditional(LoginProtocol.HTTP_PAP, ExchangeResult.TransportFailure, SessionStatus.Unavailable).kind)
+        assertEquals(GatewayDiagnostic.Kind.NETWORK_CHANGED,
+            GatewayDiagnostic.fromTraditional(LoginProtocol.HTTP_PAP, response, SessionStatus.NetworkChanged).kind)
+    }
 }

@@ -121,6 +121,9 @@
     <string name="diagnostic_active">استجابة جلسة نشطة</string>
     <string name="diagnostic_logged_out">استجابة جلسة غير متصلة</string>
     <string name="diagnostic_callback_unknown">استجابة JSON غير كافية لتحديد الجلسة</string>
+    <string name="diagnostic_traditional_active">صفحة الحالة التقليدية تؤكد جلسة نشطة</string>
+    <string name="diagnostic_traditional_logged_out">صفحة الحالة التقليدية تؤكد عدم الاتصال</string>
+    <string name="diagnostic_traditional_unknown">صفحة الحالة التقليدية لا تكفي لتحديد الجلسة</string>
     <string name="diagnostic_traditional">تمت محاولة قراءة صفحة الحالة التقليدية</string>
     <string name="diagnostic_unrecognized">استجابة غير معروفة من البوابة</string>
     <string name="session_legacy_option">قراءة الحالة عبر HTTP</string>
@@ -133,6 +136,7 @@
     <string name="session_http_read_confirm">سيقرأ التطبيق صفحة الحالة المحلية فقط، دون إرسال رقم الكرت أو كلمة المرور. الاتصال غير مشفر وقد تكون البيانات غير موثوقة. هل توافق لهذه المرة؟</string>
     <string name="session_http_read_button">قراءة الحالة الآن</string>
     <string name="login_protocol_help">HTTP PAP هو الخيار الأول لصفحات نجم نت المرفقة. اختر HTTPS للبوابات الآمنة أو HTTP CHAP للبوابات التي تتطلبه. إرسال بيانات الدخول عبر HTTP يحتاج موافقتك لكل محاولة.</string>
+    <string name="login_wait_status">جار فحص حالة الاتصال. يمكنك إدخال الكرت أو استخدام الصوت الآن، ويصبح تسجيل الدخول متاحاً بعد انتهاء الفحص. للإلغاء ارجع إلى الرئيسية.</string>
     <string name="session_loading">جار جلب حالة الجلسة…</string>
     <string name="session_cancelling">جار إيقاف التحديث…</string>
     <string name="session_cancel">إلغاء التحديث</string>

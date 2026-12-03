@@ -87,8 +87,14 @@ internal class AndroidGatewayTransport(context: Context,
         val fallback = parsed == null && NajmCallback.allowsTraditionalFallback(reply)
         report(GatewayDiagnostic.from(protocol, reply, parsed, fallback))
         if (parsed != null) return parsed
-        if (fallback)
-            return SessionStatusFlow(transport::read, current, protocol, consent).refresh(selected)
+        if (fallback) {
+            var traditionalReply: ExchangeResult? = null
+            val status = SessionStatusFlow({ network, page ->
+                transport.read(network, page).also { traditionalReply = it }
+            }, current, protocol, consent).refresh(selected)
+            report(GatewayDiagnostic.fromTraditional(protocol, traditionalReply, status))
+            return status
+        }
         return if (reply is ExchangeResult.Received) SessionStatus.Unknown else SessionStatus.Unavailable
     }
 

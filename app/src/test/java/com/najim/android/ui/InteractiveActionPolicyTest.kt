@@ -45,13 +45,21 @@ class InteractiveActionPolicyTest {
     @Test fun anyConflictingOperationBlocksNewInteractiveWork() {
         for (state in listOf(policy(attempt = LoginAttemptState.Running),
                 policy(attempt = LoginAttemptState.Cancelling),
-                policy(session = SessionViewState.Loading),
                 policy(session = SessionViewState.LoggingOut),
                 policy(session = SessionViewState.Cancelling),
                 policy(profile = true), policy(voice = true), policy(gallery = GalleryState.Picking))) {
             assertFalse(state.localIdle)
             assertFalse(state.networkIdle)
         }
+    }
+
+    @Test fun readOnlyStatusDoesNotBlockLocalActions() {
+        val read = policy(session = SessionViewState.Loading)
+        assertTrue(read.localIdle)
+        assertFalse(read.networkIdle)
+        assertTrue(read.clearSession)
+        assertFalse(policy(session = SessionViewState.Loading, generation = 2).localIdle)
+        assertTrue(policy(session = SessionViewState.Loading, gallery = GalleryState.Candidate("0012")).confirmImage)
     }
 
     @Test fun galleryOwnConfirmationAndCancellationRemainAvailable() {

@@ -22,13 +22,23 @@ class ScreenOperationStateTest {
     @Test fun otherOperationsBlockNavigationAndListening() {
         for (value in listOf(state(attempt = LoginAttemptState.Running),
                 state(attempt = LoginAttemptState.Cancelling),
-                state(session = SessionViewState.Loading),
                 state(session = SessionViewState.Cancelling),
                 state(session = SessionViewState.LoggingOut), state(profile = true))) {
             assertTrue(value.otherBusy)
             assertFalse(value.canEdit)
             assertFalse(value.canListen)
         }
+    }
+
+    @Test fun statusReadKeepsLocalActionsAvailableButBlocksNetworkActions() {
+        val read = state(session = SessionViewState.Loading)
+        assertTrue(read.sessionBusy)
+        assertTrue(read.canNavigate)
+        assertTrue(read.canEdit)
+        assertTrue(read.canListen)
+        assertFalse(read.canStartNetwork)
+        assertFalse(state(session = SessionViewState.Loading, profile = true).canNavigate)
+        assertFalse(state(session = SessionViewState.Loading, voice = true).canEdit)
     }
 
     @Test fun ownVoiceCaptureDoesNotDisableItsPanelAndGalleryBlocksEditing() {
