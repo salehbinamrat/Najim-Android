@@ -71,4 +71,14 @@ class SpokenVoucherTest {
         assertNull(SpokenReview.from(List(6) { "0012" }))
         assertNull(SpokenReview.from(listOf("0012", " ".repeat(513))))
     }
+    @Test fun vocalizedArabicDigitsAndCommonDialectRemainExplicitReviewOptions() {
+        val review = requireNotNull(SpokenReview.from(listOf("صِفْر صِفْر وَاحِد اِتْنِين", "٠٠١٣")))
+        assertEquals(listOf("0012", "0013"), review.options)
+        assertEquals("0012", review.select(review, 0))
+    }
+
+    @Test fun vowelMarksDoNotSanitizeMixedOrNumericTokens() {
+        for (line in listOf("00\u064e12", "صِفْر صفر one\u064e two", "صفر صفر اثنا عشر", "صفر صفر واحـد اثنين"))
+            assertNull(line, SpokenVoucher.candidate(listOf(line)))
+    }
 }
