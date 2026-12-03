@@ -18,6 +18,9 @@ internal class InteractiveActionPolicy(
     private val network = local && current is DiscoveryState.Ready
     private val operations = ScreenOperationState(attempt, session, profileBusy, voiceBusy, gallery)
     val localIdle = local && operations.canNavigate
+    // Local vault operations require the same current Wi-Fi lifetime, but
+    // do not contend with a read-only status request for network transport.
+    val profileIdle = network && operations.canNavigate
     val networkIdle = network && operations.canStartNetwork
     val confirmImage = local && !operations.localBusy && gallery is GalleryState.Candidate
     val cancelImage = local && operations.galleryActive
