@@ -78,7 +78,7 @@ internal class AndroidGatewayTransport(context: Context,
             return SessionStatus.NetworkChanged
         }
         if (protocol.requiresConsent && !consent) return SessionStatus.ConsentRequired
-        val reply = transport.readCallbackStatus(selected)
+        val reply = PortalPreflightRead.callback(selected, current, transport::readCallbackStatus)
         val parsed = NajmCallback.status(reply, protocol.requiresConsent)
         if (current() != selected || reply == ExchangeResult.NetworkChanged) {
             report(GatewayDiagnostic(protocol, GatewayDiagnostic.Kind.NETWORK_CHANGED))
