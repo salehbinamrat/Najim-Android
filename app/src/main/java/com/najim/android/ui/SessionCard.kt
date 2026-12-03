@@ -48,16 +48,6 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.session_title), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge)
-            Button(onClick = { refresh(false, false) },
-                enabled = enabled && !busy && network is DiscoveryState.Ready,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.session_refresh_https))
-            }
-            OutlinedButton(onClick = { confirmHttp = true },
-                enabled = enabled && !busy && network is DiscoveryState.Ready,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.session_refresh_http))
-            }
             when (state) {
                 SessionViewState.Idle -> Text(stringResource(R.string.session_idle))
                 SessionViewState.Loading, SessionViewState.Cancelling -> {
@@ -94,6 +84,16 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                         }
                     }
                 }
+            }
+            Button(onClick = { refresh(false, false) },
+                enabled = enabled && !busy && network is DiscoveryState.Ready,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.session_refresh_https))
+            }
+            OutlinedButton(onClick = { confirmHttp = true },
+                enabled = enabled && !busy && network is DiscoveryState.Ready,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.session_refresh_http))
             }
             if (state != SessionViewState.Idle && state != SessionViewState.Cancelling && state != SessionViewState.LoggingOut) {
                 OutlinedButton(onClick = clear, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
