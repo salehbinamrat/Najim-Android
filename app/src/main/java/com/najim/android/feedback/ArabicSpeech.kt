@@ -36,15 +36,16 @@ internal class ArabicSpeech(context: Context, private val availability: (Boolean
                         val current = engine
                         ready = if (result != TextToSpeech.SUCCESS || current == null) false
                         else runCatching {
-                            val voice = current.voices.orEmpty()
+                            val candidates = current.voices.orEmpty()
                                 .filter { it.locale.language == "ar" && !it.isNetworkConnectionRequired &&
                                     "notInstalled" !in it.features.orEmpty() }
                                 .sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }
                                     .thenBy { it.latency }.thenBy { it.name })
-                                .firstOrNull()
-                            voice != null && current.setVoice(voice) == TextToSpeech.SUCCESS &&
-                                current.voice?.let { it.locale.language == "ar" && !it.isNetworkConnectionRequired &&
-                                    "notInstalled" !in it.features.orEmpty() } == true
+                            LocalVoiceSelection.activate(candidates) { voice ->
+                                current.setVoice(voice) == TextToSpeech.SUCCESS &&
+                                    current.voice?.let { it.locale.language == "ar" && !it.isNetworkConnectionRequired &&
+                                        "notInstalled" !in it.features.orEmpty() } == true
+                            }
                         }.getOrDefault(false)
                         if (ready) availability(true) else stop()
                     }

@@ -40,6 +40,9 @@
     <string name="voice_stop">إلغاء الاستماع</string>
     <string name="voice_unavailable">التعرف المحلي غير متاح أو غير مدعوم في إصدار أندرويد. استخدم محرك النظام بعد الموافقة أو الكاميرا.</string>
     <string name="voice_permission">يلزم إذن الميكروفون. بعد السماح اضغط زر الإدخال الصوتي مرة أخرى.</string>
+    <string name="voice_no_match">لم يتعرف المحرك على الأرقام. انطق الأرقام منفردة وراجع لغة التعرف.</string>
+    <string name="voice_speech_timeout">انتهت مهلة الاستماع. اضغط زر الصوت ثم انطق الأرقام بوضوح.</string>
+    <string name="voice_audio_failure">تعذر التقاط الصوت من الميكروفون. تحقق من الإذن وعدم استخدامه في تطبيق آخر.</string>
     <string name="voice_failed">تعذر تحديد رقم واضح. أعد المحاولة أو أدخل الرقم يدويا.</string>
     <string name="voice_review">راجع الرقم المقروء قبل استخدامه:</string>
     <string name="voice_review_multiple">ظهرت قراءات مختلفة. اختر الرقم المطابق للكرت فقط أو أعد الاستماع.</string>

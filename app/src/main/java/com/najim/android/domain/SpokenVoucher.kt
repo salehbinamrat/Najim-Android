@@ -7,7 +7,7 @@ internal object SpokenVoucher {
     private val digits = mapOf(
         "صفر" to "0", "واحد" to "1", "واحدة" to "1",
         "اثنان" to "2", "اثنين" to "2", "إثنين" to "2", "إثنان" to "2",
-        "اثنتان" to "2", "اثنتين" to "2", "إثنتان" to "2", "إثنتين" to "2",
+        "اتنين" to "2", "إتنين" to "2", "اثنتان" to "2", "اثنتين" to "2", "إثنتان" to "2", "إثنتين" to "2",
         "ثلاثة" to "3", "ثلاث" to "3", "ثلاثه" to "3",
         "أربعة" to "4", "اربعة" to "4", "أربعه" to "4", "اربعه" to "4",
         "خمسة" to "5", "خمسه" to "5", "ستة" to "6", "سته" to "6",
@@ -36,7 +36,13 @@ internal object SpokenVoucher {
             for (token in tokens) {
                 if (token.isEmpty()) return null
                 if (token.all { it in '0'..'9' }) append(token)
-                else append(digits[token] ?: return null)
+                else {
+                    // Strip only ordinary Arabic vowel marks on Arabic word tokens.
+                    // Numeric tokens and mixed scripts remain subject to strict parsing.
+                    val word = if (token.all { it in 'ء'..'ي' || it in '\u064B'..'\u0652' })
+                        token.filterNot { it in '\u064B'..'\u0652' } else token
+                    append(digits[word] ?: return null)
+                }
             }
         }
         return number.takeIf { it.length in 4..32 }

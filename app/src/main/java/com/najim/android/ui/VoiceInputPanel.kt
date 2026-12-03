@@ -150,6 +150,9 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> R.string.voice_language_unavailable
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> R.string.voice_network_failure
                             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> R.string.voice_recognizer_busy
+                            SpeechRecognizer.ERROR_NO_MATCH -> R.string.voice_no_match
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_speech_timeout
+                            SpeechRecognizer.ERROR_AUDIO -> R.string.voice_audio_failure
                             else -> R.string.voice_failed
                         }
                     }
@@ -167,7 +170,7 @@ internal fun VoiceInputPanel(lifecycleOwner: LifecycleOwner, enabled: Boolean,
                 val limit = Runnable {
                     if (recognizer === instance) {
                         finish()
-                        notice = R.string.voice_failed
+                        notice = R.string.voice_speech_timeout
                     }
                 }
                 timeout = limit

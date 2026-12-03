@@ -54,4 +54,12 @@ class SessionSpeechTest {
         assertFalse(SessionSpeech.summary(metrics).contains("غير مشفر"))
     }
 
+    @Test fun readsExplicitDirectionalBalancesWithoutInventingTotal() {
+        val speech = SessionSpeech.summary(SessionMetrics(
+            remainingUpload = DataAmount("ignored", 42),
+            remainingDownload = DataAmount("2 GB", null)))
+        assertTrue(speech.contains("الرصيد المتبقي: غير متاح"))
+        assertTrue(speech.contains("المتبقي للرفع: 42 بايت"))
+        assertTrue(speech.contains("المتبقي للتنزيل: نحو 2 جيجابايت"))
+    }
 }
