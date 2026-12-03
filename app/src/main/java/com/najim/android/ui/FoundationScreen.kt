@@ -70,7 +70,6 @@ internal fun FoundationScreen(
     var voiceBusy by remember(network, selectedProfile) { mutableStateOf(false) }
     val operations = ScreenOperationState(attempt, sessionState, profileState.busy, voiceBusy, galleryState)
     val loginBusy = operations.loginBusy
-    val busy = operations.busy
     val galleryActive = operations.galleryActive
     var section by remember { mutableStateOf(if (galleryActive) NajimSection.LOGIN else NajimSection.HOME) }
     LaunchedEffect(attempt) {
