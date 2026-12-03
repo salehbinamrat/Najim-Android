@@ -19,10 +19,15 @@ internal class SessionLogoutCoordinator(
     fun logout(selected: DiscoveryState.Ready, expectedAccount: String): LogoutResult {
         if (protocol.requiresConsent && !consent) return LogoutResult.CONSENT_REQUIRED
         var contract: Contract? = null
-        val traditional = SessionStatusFlow(readTraditional, current, protocol, consent)
+        val gate = LoginSubmissionGate()
+        val traditional = SessionStatusFlow({ network, page ->
+            if (gate.attempted) readTraditional(network, page)
+            else GatewayReadRecovery.read(network, current, { readTraditional(network, page) })
+        }, current, protocol, consent)
         fun callbackStatus(network: DiscoveryState.Ready, allowSelection: Boolean): SessionStatus {
             if (current() != network) return SessionStatus.NetworkChanged
-            val reply = readCallback(network)
+            val reply = if (gate.attempted) readCallback(network)
+                else GatewayReadRecovery.read(network, current, { readCallback(network) })
             if (current() != network || reply == ExchangeResult.NetworkChanged)
                 return SessionStatus.NetworkChanged
             val parsed = NajmCallback.status(reply, protocol.requiresConsent)
@@ -37,7 +42,6 @@ internal class SessionLogoutCoordinator(
             }
             return if (reply is ExchangeResult.Received) SessionStatus.Unknown else SessionStatus.Unavailable
         }
-        val gate = LoginSubmissionGate()
         return SessionLogoutFlow(
             status = { network ->
                 when (contract) {
