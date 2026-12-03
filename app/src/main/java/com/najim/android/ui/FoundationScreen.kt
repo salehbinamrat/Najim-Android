@@ -89,11 +89,11 @@ internal fun FoundationScreen(
         if (section == NajimSection.LOGIN) form = LoginFormState.empty()
         section = next
     }
-    BackHandler(enabled = section != NajimSection.HOME && !busy && !galleryActive) {
+    BackHandler(enabled = section != NajimSection.HOME && operations.canNavigate) {
         navigate(NajimSection.HOME)
     }
     Scaffold(bottomBar = {
-        NajimNavigation(section, enabled = !busy && !galleryActive, select = ::navigate)
+        NajimNavigation(section, enabled = operations.canNavigate, select = ::navigate)
     }) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets).imePadding(), contentAlignment = Alignment.TopCenter) {
         val horizontalPadding = AdaptiveLayout.sidePadding(maxWidth.value).dp
@@ -106,7 +106,7 @@ internal fun FoundationScreen(
                 color = MaterialTheme.colorScheme.primary)
             when (section) {
                 NajimSection.HOME -> {
-                    HomeScreen(network, refreshNetwork, sessionState, !busy && !galleryActive,
+                    HomeScreen(network, refreshNetwork, sessionState, operations.canStartNetwork, operations.canNavigate,
                         refreshSession, clearSession, logoutSession, readSessionAloud, statusDiagnostics,
                         foreground = sessionForeground,
                         allowDiagnosticCopy = { expected, reports ->
@@ -138,7 +138,7 @@ internal fun FoundationScreen(
                     Text(stringResource(R.string.login_profile_heading), style = MaterialTheme.typography.labelLarge)
                     Text(if (currentProfile == null) stringResource(R.string.profile_none)
                         else currentProfile.name, style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { navigate(NajimSection.CARDS) }, enabled = !busy && !galleryActive,
+                    OutlinedButton(onClick = { navigate(NajimSection.CARDS) }, enabled = operations.canNavigate,
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.nav_cards)) }
                 }
             }
@@ -178,7 +178,7 @@ internal fun FoundationScreen(
                             form = form.acceptScan(code)
                         }
                     })
-                ScanPanel(lifecycleOwner, scanMode, { scanMode = it }, !busy, galleryState,
+                ScanPanel(lifecycleOwner, scanMode, { scanMode = it }, !operations.localBusy, galleryState,
                     chooseImage, confirmImage, cancelImage, onCode = { code ->
                         if (section == NajimSection.LOGIN && scanAccepted()) {
                             form = form.acceptScan(code)
@@ -225,7 +225,7 @@ internal fun FoundationScreen(
                 }
             }
             Button(onClick = {
-                if (operations.canEdit && section == NajimSection.LOGIN && network is DiscoveryState.Ready) {
+                if (operations.canStartNetwork && section == NajimSection.LOGIN && network is DiscoveryState.Ready) {
                     val request = form.submission(selectedProfile)
                     if (request != null) {
                         form = form.clearApprovals()
@@ -233,9 +233,12 @@ internal fun FoundationScreen(
                                 request.consent, request.saveChoice)) form = form.clearCredentials()
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = operations.canEdit && network is DiscoveryState.Ready &&
+            }, modifier = Modifier.fillMaxWidth(), enabled = operations.canStartNetwork && network is DiscoveryState.Ready &&
                 form.canSubmit(selectedProfile)) {
                 Text(stringResource(R.string.login_submit))
+            }
+            if (sessionState == SessionViewState.Loading) {
+                StatusNotice(stringResource(R.string.login_wait_status))
             }
             if (loginBusy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -262,7 +265,7 @@ internal fun FoundationScreen(
             ProfileNoticeText(profileState.notice)
                 }
                 NajimSection.SETTINGS -> SettingsScreen(appearance, appearanceReady,
-                    appearanceSaving, appearanceFailed, !busy && !galleryActive, changeAppearance,
+                    appearanceSaving, appearanceFailed, operations.canNavigate, changeAppearance,
                     feedbackEnabled, feedbackReady, feedbackSaving, feedbackFailed, changeFeedback,
                     speechEnabled, speechAvailable, speechSaving, speechFailed, changeSpeech)
             }
