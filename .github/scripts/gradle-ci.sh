@@ -13,7 +13,7 @@ trap 'rm -f "$log"' EXIT
 for attempt in 1 2 3; do
   echo "Gradle attempt $attempt/3"
   set +e
-  gradle --no-daemon --max-workers=2 --stacktrace "$@" 2>&1 | tee "$log"
+  gradle --no-daemon --no-build-cache --max-workers=2 --stacktrace "$@" 2>&1 | tee "$log"
   statuses=("${PIPESTATUS[@]}")
   set -e
   rc="${statuses[0]}"
