@@ -9,3 +9,7 @@
 
 
 Phase 17B: re-read Najimspeed pinned cc76dfef8f24062fa04a8029019a8ca8ebb2907c login.html, js/portal.core.js, js/chap.md5.js and tests/chap-routeros-escaped.test.cjs. Independent Kotlin implementation, no copied source/assets. Native JS fallback, implicit username password, speed/domain and Unicode password extension not adopted. Real RouterOS responses still required.
+
+
+## 2026-12-03 — hotspot-first review
+Re-read pinned Najmhotspot README and status/login files: prices, points of sale, usage guidance, customer support, last two cards, camera, local JSON callback. Traditional status fallback shows uptime/upload/download and a logout link with erase-cookie=true but no explicit account identity; cannot treat it alone as matching-account evidence. Najimspeed README/status/login retain the documented CHAP/legacy contract; no speed selection reintroduced. NetPass remains a functional reference only. Owner-controlled advertisements and alerts require a dedicated trusted public-content/owner-authorized administration contract; these reviewed sources do not establish such a deployed service. No code or assets copied and no router settings changed.

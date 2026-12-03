@@ -25,14 +25,17 @@ internal fun HomeScreen(network: DiscoveryState, refreshNetwork: () -> Unit,
                         foreground: Boolean, poll: (SessionViewState.Snapshot) -> Boolean,
                         allowDiagnosticCopy: (SessionViewState.Snapshot, List<com.najim.android.auth.GatewayDiagnostic>) -> Boolean,
                         openLogin: () -> Unit) {
-    NetworkCard(network, enabled, refreshNetwork)
+    val showLogin = HotspotHomePolicy.showLogin(session)
+    // A hotspot starts with its main action, not technical gateway diagnostics.
+    if (showLogin) Button(onClick = openLogin, enabled = navigationEnabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.hotspot_login_action))
+    }
     SessionCard(network, session, enabled = enabled,
         refresh = refreshSession, clear = clearSession, logout = logoutSession,
         readAloud = readSessionAloud, diagnostics = diagnostics, foreground = foreground, poll = poll,
         allowDiagnosticCopy = allowDiagnosticCopy)
-    Button(onClick = openLogin, enabled = navigationEnabled, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.nav_login))
-    }
+    NetworkCard(network, enabled, refreshNetwork)
 }
 
 @Composable
