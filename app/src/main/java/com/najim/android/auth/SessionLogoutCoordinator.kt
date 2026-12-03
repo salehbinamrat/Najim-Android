@@ -22,7 +22,8 @@ internal class SessionLogoutCoordinator(
         val traditional = SessionStatusFlow(readTraditional, current, protocol, consent)
         fun callbackStatus(network: DiscoveryState.Ready, allowSelection: Boolean): SessionStatus {
             if (current() != network) return SessionStatus.NetworkChanged
-            val reply = readCallback(network)
+            val reply = if (allowSelection) PortalPreflightRead.callback(network, current, readCallback)
+                else readCallback(network)
             if (current() != network || reply == ExchangeResult.NetworkChanged)
                 return SessionStatus.NetworkChanged
             val parsed = NajmCallback.status(reply, protocol.requiresConsent)

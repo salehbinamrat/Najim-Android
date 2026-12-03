@@ -39,6 +39,21 @@ class SessionLogoutCoordinatorTest {
         }
     }
 
+    @Test fun recoveredReadCanLogoutOnceButPersistentFailureCannotLogout() {
+        val recovered = Fixture(listOf(ExchangeResult.TransportFailure, active, out))
+        assertEquals(LogoutResult.LOGGED_OUT, recovered.run())
+        assertEquals(listOf("CB_STATUS","CB_STATUS","CB_LOGOUT","CB_STATUS"), recovered.calls)
+        val failed = Fixture(listOf(ExchangeResult.TransportFailure, ExchangeResult.TransportFailure))
+        assertEquals(LogoutResult.PREFLIGHT_UNKNOWN, failed.run())
+        assertEquals(listOf("CB_STATUS","CB_STATUS"), failed.calls)
+    }
+
+    @Test fun postLogoutTransportFailureDoesNotCauseAnotherPreflightOrLogout() {
+        val f = Fixture(listOf(active, ExchangeResult.TransportFailure))
+        assertEquals(LogoutResult.UNVERIFIED, f.run())
+        assertEquals(listOf("CB_STATUS","CB_LOGOUT","CB_STATUS"), f.calls)
+    }
+
     @Test fun traditionalFallbackIsChosenOnlyDuringPreflight() {
         val f = Fixture(listOf(html), listOf(html, htmlOut))
         assertEquals(LogoutResult.LOGGED_OUT,f.run())
