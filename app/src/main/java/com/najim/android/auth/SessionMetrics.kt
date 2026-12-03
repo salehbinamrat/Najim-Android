@@ -18,7 +18,7 @@ internal data class SessionMetrics(
 
 internal object StatusFields {
     private val hiddenStyle = Regex("""(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b""", RegexOption.IGNORE_CASE)
-    private val amount = Regex("""([0-9]{1,19})(?:\.([0-9]{1,3}))?\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB|بايت)?""", RegexOption.IGNORE_CASE)
+    private val amount = Regex("""([0-9]{1,19})(?:\.([0-9]{1,3}))?\s*(B|KB|MB|GB|TB|KiB|MiB|GiB|TiB|بايت|كيلو ?بايت|ميجا ?بايت|ميغا ?بايت|جيجا ?بايت|غيغا ?بايت|تيرا ?بايت)?""", RegexOption.IGNORE_CASE)
     private val duration = Regex("""(?:([0-9]{1,9})w)?(?:([0-9]{1,9})d)?(?:([0-9]{1,9})h)?(?:([0-9]{1,9})m)?(?:([0-9]{1,9})s)?""")
     private const val MAX_SECONDS = 3_155_760_000L
 
@@ -82,8 +82,19 @@ internal object StatusFields {
         )
     }
 
+    // Normalize only numeric metric text, never account identifiers or credentials.
+    // Do not strip grouping separators or invisible characters.
+    private fun metricDigits(value: String): String = buildString(value.length) {
+        for (ch in value) append(when (ch) {
+            in '٠'..'٩' -> '0' + (ch - '٠')
+            in '۰'..'۹' -> '0' + (ch - '۰')
+            '٫' -> '.'
+            else -> ch
+        })
+    }
+
     internal fun parseAmount(value: String): DataAmount? {
-        val match = amount.matchEntire(value.trim()) ?: return null
+        val match = amount.matchEntire(metricDigits(value.trim())) ?: return null
         val integer = match.groupValues[1].toLongOrNull() ?: return null
         val fractional = match.groupValues[2]
         val unit = match.groupValues[3]
@@ -92,11 +103,18 @@ internal object StatusFields {
             return DataAmount("$integer B", integer)
         }
         val number = if (fractional.isEmpty()) "$integer" else "$integer.$fractional"
-        return DataAmount(number + " " + unit.uppercase(java.util.Locale.ROOT).replace("IB", "iB"), null)
+        val canonicalUnit = when (unit.replace(" ", "")) {
+            "كيلوبايت" -> "KB"
+            "ميجابايت", "ميغابايت" -> "MB"
+            "جيجابايت", "غيغابايت" -> "GB"
+            "تيرابايت" -> "TB"
+            else -> unit.uppercase(java.util.Locale.ROOT).replace("IB", "iB")
+        }
+        return DataAmount("$number $canonicalUnit", null)
     }
 
     internal fun parseDuration(value: String): Long? {
-        val raw = value.trim()
+        val raw = metricDigits(value.trim())
         if (raw.isEmpty()) return null
         if (raw.all { it in '0'..'9' }) return raw.toLongOrNull()?.takeIf { it <= MAX_SECONDS }
         // RouterOS templates may emit one or two digits after a colon.
