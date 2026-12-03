@@ -34,6 +34,7 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
     var readFailed by remember(network, state) { mutableStateOf(false) }
     val busy = state == SessionViewState.Loading || state == SessionViewState.Cancelling || state == SessionViewState.LoggingOut
     val currentPoll by rememberUpdatedState(poll)
+    val activeRefresh = HotspotHomePolicy.activeRefreshTarget(state)
     val canPoll = foreground && enabled && !busy && network is DiscoveryState.Ready &&
         !confirmHttp && !confirmLogout && SessionPollPolicy.eligible(state)
     // One delayed read per fresh active snapshot. Leaving composition, pausing or
@@ -71,6 +72,12 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                     if (state.legacy) Text(stringResource(R.string.session_legacy_warning),
                         color = MaterialTheme.colorScheme.error)
                     if (state.status is SessionStatus.Active) {
+                        if (activeRefresh != null) Button(onClick = { currentPoll(activeRefresh) },
+                            enabled = foreground && enabled && !busy && network is DiscoveryState.Ready &&
+                                !confirmHttp && !confirmLogout,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.session_refresh))
+                        }
                         Text(stringResource(R.string.session_periodic_note), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = { readFailed = !readAloud(state) },
                             enabled = enabled && !busy, modifier = Modifier.fillMaxWidth()) {
@@ -85,15 +92,19 @@ internal fun SessionCard(network: DiscoveryState, state: SessionViewState,
                     }
                 }
             }
-            Button(onClick = { refresh(false, false) },
-                enabled = enabled && !busy && network is DiscoveryState.Ready,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.session_refresh_https))
-            }
-            OutlinedButton(onClick = { confirmHttp = true },
-                enabled = enabled && !busy && network is DiscoveryState.Ready,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.session_refresh_http))
+            if (activeRefresh == null) {
+                // Explicit alternate protocol recovery remains available when
+                // there is no verified active snapshot to refresh.
+                Button(onClick = { refresh(false, false) },
+                    enabled = enabled && !busy && network is DiscoveryState.Ready,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.session_refresh_https))
+                }
+                OutlinedButton(onClick = { confirmHttp = true },
+                    enabled = enabled && !busy && network is DiscoveryState.Ready,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.session_refresh_http))
+                }
             }
             if (state != SessionViewState.Idle && state != SessionViewState.Cancelling && state != SessionViewState.LoggingOut) {
                 OutlinedButton(onClick = clear, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
