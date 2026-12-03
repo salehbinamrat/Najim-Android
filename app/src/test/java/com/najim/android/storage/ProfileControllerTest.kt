@@ -269,4 +269,30 @@ class ProfileControllerTest {
         assertEquals(ProfileNotice.DELETED, f.state.notice)
     }
 
+    @Test fun fiveCardsPerProfileManualThenExplicitAutomaticReplacement() {
+        val f = savedFixture()
+        fun profile() = f.state.profiles.single { it.name == "Network" }
+        fun save(user: String) {
+            val approval = requireNotNull(ConfirmedVoucherSave.authorize(profile(), wifi, wifi, user, null,
+                LoginProtocol.HTTPS_PAP, GatewayLoginResult.MATCHING_SESSION, true))
+            assertTrue(f.controller.save(approval))
+            f.finish()
+        }
+        for (user in listOf("1001", "1002", "1003", "1004")) save(user)
+        assertEquals(5, f.state.cards.size)
+        save("1005")
+        assertEquals(ProfileNotice.FULL, f.state.notice)
+        assertEquals(5, f.state.cards.size)
+        assertTrue(f.controller.setRetention(wifi, profile(), RetentionMode.AUTO_OLDEST))
+        f.finish()
+        save("1005")
+        assertEquals(ProfileNotice.SAVED, f.state.notice)
+        assertEquals(5, f.state.cards.size)
+        val persisted = (f.vault.list(profile().id) as VaultResult.Ok).value
+        assertEquals(listOf("1001", "1002", "1003", "1004", "1005"), persisted.map { it.username })
+        assertTrue(f.controller.deleteCard(wifi, profile(), f.state.cards.first()))
+        f.finish()
+        assertEquals(ProfileNotice.DELETED, f.state.notice)
+        assertEquals(4, f.state.cards.size)
+    }
 }

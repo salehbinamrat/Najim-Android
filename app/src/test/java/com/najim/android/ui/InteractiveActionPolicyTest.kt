@@ -25,6 +25,7 @@ class InteractiveActionPolicyTest {
         val offline = policy(network = DiscoveryState.NoWifi)
         assertTrue(offline.localIdle)
         assertFalse(offline.networkIdle)
+        assertFalse(offline.profileIdle)
         assertFalse(offline.cancelLogin)
     }
 
@@ -33,6 +34,7 @@ class InteractiveActionPolicyTest {
                 policy(foreground = false))) {
             assertFalse(state.localIdle)
             assertFalse(state.networkIdle)
+            assertFalse(state.profileIdle)
             assertFalse(state.confirmImage)
             assertFalse(state.cancelImage)
             assertFalse(state.cancelLogin)
@@ -50,6 +52,7 @@ class InteractiveActionPolicyTest {
                 policy(profile = true), policy(voice = true), policy(gallery = GalleryState.Picking))) {
             assertFalse(state.localIdle)
             assertFalse(state.networkIdle)
+            assertFalse(state.profileIdle)
         }
     }
 
@@ -57,9 +60,25 @@ class InteractiveActionPolicyTest {
         val read = policy(session = SessionViewState.Loading)
         assertTrue(read.localIdle)
         assertFalse(read.networkIdle)
+        assertTrue(read.profileIdle)
         assertTrue(read.clearSession)
         assertFalse(policy(session = SessionViewState.Loading, generation = 2).localIdle)
         assertTrue(policy(session = SessionViewState.Loading, gallery = GalleryState.Candidate("0012")).confirmImage)
+    }
+
+    @Test fun profileOperationsRequireCurrentWifiButAllowReadOnlyStatus() {
+        assertTrue(policy().profileIdle)
+        assertTrue(policy(session = SessionViewState.Loading).profileIdle)
+        for (p in listOf(policy(network = DiscoveryState.NoWifi),
+            policy(captured = wifi.copy(networkId = 8), session = SessionViewState.Loading),
+            policy(generation = 2, session = SessionViewState.Loading),
+            policy(foreground = false, session = SessionViewState.Loading),
+            policy(profile = true, session = SessionViewState.Loading),
+            policy(voice = true, session = SessionViewState.Loading),
+            policy(gallery = GalleryState.Picking, session = SessionViewState.Loading),
+            policy(attempt = LoginAttemptState.Running),
+            policy(session = SessionViewState.LoggingOut),
+            policy(session = SessionViewState.Cancelling))) assertFalse(p.profileIdle)
     }
 
     @Test fun galleryOwnConfirmationAndCancellationRemainAvailable() {
