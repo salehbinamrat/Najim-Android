@@ -133,4 +133,24 @@ class SessionMetricsTest {
         assertNull(StatusFields.parseDuration("1:2:60"))
     }
 
+    @Test fun localizedDigitsAndUnitsPreserveMetricSemantics() {
+        val m = metrics(row("حجم التنزيل", "١٫٢٥ جيجا بايت") + row("حجم الرفع", "۲ ميغابايت") +
+            row("الرصيد المتبقي", "٠ بايت") + row("مدة الاتصال", "۰۱:۰۲:۰۳") + row("الوقت المتبقي", "٥m"))
+        assertEquals("1.25 GB", m.downloaded?.reported)
+        assertNull(m.downloaded?.exactBytes)
+        assertEquals("2 MB", m.uploaded?.reported)
+        assertEquals(0L, m.remainingTotal?.exactBytes)
+        assertEquals(3723L, m.uptimeSeconds)
+        assertEquals(300L, m.timeLeftSeconds)
+    }
+
+    @Test fun localizedMetricValuesDoNotRelaxUnknownOrIdentityEvidence() {
+        for (value in listOf("١٬٠٠٠ بايت", "١&#8203;٢٣ بايت", "١٫٥ بايت", "١٠٠ ريال", "١٠٠"))
+            assertNull(metrics(row("الرصيد المتبقي", value)).remainingTotal)
+        assertNull(metrics(row("bytes-in", "١٠") + row("bytes-in", "٢٠")).uploaded)
+        assertEquals(10L, metrics(row("bytes-in", "١٠") + row("bytes-in", "10")).uploaded?.exactBytes)
+        assertNull(StatusFields.parseDuration("١:٦٠"))
+        val identity = "<h1>Welcome, ٠٠١٢!</h1><form action='/logout'></form>"
+        assertEquals(PortalPage.Unknown, PortalParser.parse(origin, origin.resolve("/status"), 200, identity.toByteArray()))
+    }
 }

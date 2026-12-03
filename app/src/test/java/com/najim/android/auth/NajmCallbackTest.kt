@@ -235,4 +235,26 @@ class NajmCallbackTest {
         }
     }
 
+    @Test fun localizedCallbackMetricsAndExplicitDirectionalBalances() {
+        val response = reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012","bytes_in":"١٢٣","bytes_out":"٢٫٥ MB","remain_bytes_in":42,"remain_bytes_out":"۵۰ بايت","uptime":"١:٣٠","session_time_left":"٠"}""")
+        val status = NajmCallback.status(response, true) as SessionStatus.Active
+        val m = status.account.metrics
+        assertEquals("0012", status.account.username)
+        assertEquals(123L, m.uploaded?.exactBytes)
+        assertEquals("2.5 MB", m.downloaded?.reported)
+        assertEquals(42L, m.remainingUpload?.exactBytes)
+        assertEquals(50L, m.remainingDownload?.exactBytes)
+        assertNull(m.remainingTotal)
+        assertEquals(90L, m.uptimeSeconds)
+        assertNull(m.timeLeftSeconds)
+    }
+
+    @Test fun malformedDirectionalCounterDoesNotInventBalance() {
+        val response = reply("""{"action":"onStatusQuery","logged_in":true,"username":"0012","remain_bytes_in":"١٠ ريال","remain_bytes_out":"٢ GB"}""")
+        val m = (NajmCallback.status(response, false) as SessionStatus.Active).account.metrics
+        assertNull(m.remainingUpload)
+        assertEquals("2 GB", m.remainingDownload?.reported)
+        assertNull(m.remainingTotal)
+        assertEquals(SessionStatus.Unknown, NajmCallback.status(active("٠٠١٢"), true))
+    }
 }
