@@ -11,7 +11,7 @@ internal object NajmCallback {
     private val member = Regex("""[ \t\r\n]*"([a-z_]+)"[ \t\r\n]*:[ \t\r\n]*(?:"([^"\\\x00-\x1f]*)"|(true|false|0|[1-9][0-9]{0,18}))[ \t\r\n]*([,}])""")
 
     private val numericMetrics = setOf("bytes_in", "bytes_out", "remain_bytes_total",
-        "uptime", "session_time_left")
+        "uptime", "session_time_left", "remain_bytes_in", "remain_bytes_out")
 
     private fun fields(response: ExchangeResult, codes: Set<Int>, challenge: Boolean = false,
                        statusMetrics: Boolean = false): Map<String, String>? {
@@ -73,7 +73,9 @@ internal object NajmCallback {
         fun time(key: String) = data[key]?.let(StatusFields::parseDuration)
         return SessionStatus.Active(PortalPage.AccountStatus(user, SessionMetrics(
             uploaded = amount("bytes_in"), downloaded = amount("bytes_out"),
-            remainingTotal = amount("remain_bytes_total"), uptimeSeconds = time("uptime"),
+            remainingTotal = amount("remain_bytes_total"),
+            remainingUpload = amount("remain_bytes_in"), remainingDownload = amount("remain_bytes_out"),
+            uptimeSeconds = time("uptime"),
             timeLeftSeconds = time("session_time_left")?.takeIf { it > 0L }
         )), legacy)
     }
